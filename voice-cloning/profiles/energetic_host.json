@@ -1,0 +1,31 @@
+{
+  "profile_id": "energetic_host",
+  "name": "Energetic Host",
+  "description": "Upbeat, enthusiastic voice perfect for entertainment and lifestyle content",
+  "language": "en",
+  "gender": "neutral",
+  "age_group": "young_adult",
+  "sample_audio_path": "",
+  "model_path": "",
+  "created_at": "2025-11-06T00:00:00Z",
+  "is_active": true,
+  "voice_characteristics": {
+    "pace": "fast",
+    "tone": "enthusiastic",
+    "emphasis": "high",
+    "clarity": "high",
+    "energy": "high",
+    "pitch_range": "wide"
+  },
+  "recommended_use_cases": [
+    "Entertainment content",
+    "Lifestyle vlogs",
+    "Gaming videos",
+    "Product reviews"
+  ],
+  "settings": {
+    "default_speech_rate": 1.1,
+    "default_pitch_adjustment": 0.1,
+    "supported_emotions": ["excited", "happy", "enthusiastic", "playful"]
+  }
+}

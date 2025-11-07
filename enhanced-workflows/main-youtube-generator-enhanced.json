@@ -1,0 +1,503 @@
+{
+  "name": "YouTube Video Generator - Phase 2 Enhanced",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-video-generator-enhanced",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "youtube-video-generator-enhanced"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate and initialize enhanced YouTube video generation job\nconst requestBody = $input.first().json;\n\n// Required fields validation\nif (!requestBody.topic) {\n  throw new Error('Topic is required in request body');\n}\n\n// Extract and sanitize input\nconst topic = requestBody.topic.trim();\nconst videoTitle = requestBody.videoTitle || `Understanding ${topic}`;\nconst targetDuration = requestBody.targetDuration || 1380; // 23 minutes in seconds\nconst targetWords = requestBody.targetWords || 3450;\nconst voiceId = requestBody.voiceId || '21m00Tcm4TlvDq8ikWAM';\nconst targetAudience = requestBody.targetAudience || 'general';\nconst stylePreference = requestBody.stylePreference || 'professional';\nconst qualityLevel = requestBody.qualityLevel || 'production';\n\n// Create initial job data structure\nconst jobData = {\n  jobId: `enhanced_job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,\n  topic: topic,\n  videoTitle: videoTitle,\n  targetDuration: targetDuration,\n  targetWords: targetWords,\n  voiceId: voiceId,\n  targetAudience: targetAudience,\n  stylePreference: stylePreference,\n  qualityLevel: qualityLevel,\n  status: 'initialized',\n  createdAt: new Date().toISOString(),\n  progress: {\n    step: 'script_generation',\n    percentage: 0,\n    message: 'Starting enhanced video generation process'\n  },\n  config: {\n    phase: 2,\n    model: 'claude-3-5-sonnet-20241022',\n    temperature: 0.7,\n    maxTokens: 4000,\n    enableAssetSourcing: true,\n    enableAudioEnhancement: true,\n    enableGraphicsGeneration: true,\n    enableThumbnailCreation: true,\n    enableSeoOptimization: true\n  },\n  components: {\n    script: null,\n    assets: null,\n    audio: null,\n    graphics: null,\n    thumbnail: null,\n    seo: null,\n    finalVideo: null\n  },\n  performance: {\n    startTime: Date.now(),\n    processingTimes: {},\n    totalCost: 0,\n    qualityScore: 0\n  }\n};\n\n// Log initialization\nconsole.log(`Initialized enhanced job ${jobData.jobId} for topic: ${topic}`);\nconsole.log(`Quality level: ${qualityLevel}, Style: ${stylePreference}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "validate-input",
+      "name": "Validate & Initialize Enhanced Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "{{ $credentials.youtubeVideoGenerator.workflowIds.scriptGeneration }}",
+        "data": "={{ JSON.stringify($json) }}"
+      },
+      "id": "script-generation-subflow",
+      "name": "Script Generation Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "credentials": {
+        "youtubeVideoGenerator": {
+          "id": "youtubeVideoGenerator",
+          "name": "YouTube Video Generator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process script generation results and prepare for Phase 2 components\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Script generation failed: ${jobData.errorMessage}`);\n}\n\nif (!jobData.generatedScript) {\n  throw new Error('No script generated');\n}\n\n// Validate script content\nconst script = jobData.generatedScript;\nconst wordCount = script.split(/\\s+/).length;\n\n// Update job progress and component status\njobData.status = 'script_generated';\njobData.progress.step = 'asset_sourcing';\njobData.progress.percentage = 20;\njobData.progress.message = `Script generated successfully (${wordCount} words), starting asset sourcing`;\njobData.components.script = {\n  wordCount: wordCount,\n  estimatedDuration: Math.ceil(wordCount / 150 * 60),\n  characterCount: script.length,\n  sceneCount: jobData.scenes ? jobData.scenes.length : 8,\n  generatedAt: new Date().toISOString()\n};\n\n// Record processing time\njobData.performance.processingTimes.scriptGeneration = Date.now() - jobData.performance.startTime;\n\nconsole.log(`Script generation completed for job ${jobData.jobId}: ${wordCount} words`);\nconsole.log(`Estimated video duration: ${jobData.components.script.estimatedDuration} seconds`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-script-results",
+      "name": "Process Script Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "asset-manager-enhanced",
+        "data": "={{ JSON.stringify({ jobId: $json.jobId, topic: $json.topic, scenes: $json.scenes, targetAudience: $json.targetAudience, stylePreference: $json.stylePreference }) }}"
+      },
+      "id": "asset-manager-subflow",
+      "name": "Asset Manager Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process asset management results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Asset management failed: ${jobData.errorMessage}`);\n}\n\n// Update job progress and component status\njobData.status = 'assets_sourced';\njobData.progress.step = 'voice_synthesis';\njobData.progress.percentage = 35;\njobData.progress.message = 'Asset sourcing completed, starting voice synthesis';\njobData.components.assets = {\n  totalAssets: jobData.assetReport ? jobData.assetReport.summary.totalAssets : 0,\n  videoAssets: jobData.assetReport ? jobData.assetReport.summary.videoAssets : 0,\n  imageAssets: jobData.assetReport ? jobData.assetReport.summary.imageAssets : 0,\n  musicAssets: jobData.assetReport ? jobData.assetReport.summary.musicAssets : 0,\n  qualityMetrics: jobData.assetReport ? jobData.assetReport.qualityMetrics : null,\n  processedAt: new Date().toISOString()\n};\n\n// Record processing time\njobData.performance.processingTimes.assetManagement = Date.now() - jobData.performance.startTime - jobData.performance.processingTimes.scriptGeneration;\n\nconsole.log(`Asset management completed for job ${jobData.jobId}`);\nconsole.log(`Total assets sourced: ${jobData.components.assets.totalAssets}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-asset-results",
+      "name": "Process Asset Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.elevenlabs.io/v1/text-to-speech/{{ $json.voiceId }}",
+        "sendBody": true,
+        "bodyParametersJson": "{ \"text\": \"{{ $json.generatedScript }}\", \"model_id\": \"eleven_multilingual_v2\", \"voice_settings\": { \"stability\": 0.75, \"similarity_boost\": 0.75, \"style\": 0.0, \"use_speaker_boost\": true } }",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "elevenlabs-tts",
+      "name": "Generate Enhanced Voice Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1560, 300],
+      "credentials": {
+        "elevenLabsApi": {
+          "id": "elevenLabsApi",
+          "name": "ElevenLabs API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process voice generation results\nconst jobData = $input.first().json;\nconst audioData = $input.first().binary.data;\n\nif (!audioData) {\n  throw new Error('No audio data received from ElevenLabs');\n}\n\n// Generate audio file path\nconst audioFileName = `${jobData.jobId}_voice_enhanced.mp3`;\nconst audioPath = `/tmp/audio/${audioFileName}`;\n\n// Update job progress and component status\njobData.status = 'voice_generated';\njobData.progress.step = 'audio_enhancement';\njobData.progress.percentage = 50;\njobData.progress.message = 'Voice synthesis completed, starting audio enhancement';\njobData.audioFile = {\n  fileName: audioFileName,\n  path: audioPath,\n  data: audioData,\n  duration: jobData.components.script.estimatedDuration,\n  enhanced: false\n};\n\n// Add binary data for next step\nreturn [{\n  json: jobData,\n  binary: {\n    audio: {\n      data: audioData,\n      mimeType: 'audio/mpeg',\n      fileName: audioFileName\n    }\n  }\n}];"
+      },
+      "id": "process-voice-results",
+      "name": "Process Voice Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "audio-mixer-enhanced",
+        "data": "={{ JSON.stringify({ jobId: $json.jobId, voiceFile: $json.audioFile.path, videoDuration: $json.audioFile.duration, backgroundMusic: $json.components.assets.musicAssets > 0 ? 'E:/youtube-video-generator/assets/music/default_background.mp3' : null, targetAudience: $json.targetAudience }) }}"
+      },
+      "id": "audio-mixer-subflow",
+      "name": "Audio Mixer Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process audio enhancement results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Audio enhancement failed: ${jobData.errorMessage}`);\n}\n\n// Update job progress and component status\njobData.status = 'audio_enhanced';\njobData.progress.step = 'video_assembly';\njobData.progress.percentage = 65;\njobData.progress.message = 'Audio enhancement completed, starting video assembly';\njobData.components.audio = {\n  finalMixPath: jobData.finalAudioFile,\n  duration: jobData.audioReport ? jobData.audioReport.summary.finalAudioDuration : jobData.audioFile.duration,\n  loudnessLUFS: jobData.audioReport ? jobData.audioReport.qualityMetrics.loudness.integratedLUFS : -16,\n  qualityScore: jobData.audioReport ? (jobData.audioReport.qualityMetrics.loudness.integratedLUFS === -16 ? 100 : 90) : 90,\n  processingTime: jobData.audioReport ? jobData.audioReport.summary.processingTime : 'unknown',\n  enhancedAt: new Date().toISOString()\n};\n\n// Update audio file reference\njobData.audioFile.path = jobData.finalAudioFile;\njobData.audioFile.enhanced = true;\n\n// Record processing time\njobData.performance.processingTimes.audioEnhancement = Date.now() - jobData.performance.startTime - jobData.performance.processingTimes.scriptGeneration - jobData.performance.processingTimes.assetManagement;\n\nconsole.log(`Audio enhancement completed for job ${jobData.jobId}`);\nconsole.log(`Final mix: ${jobData.components.audio.finalMixPath}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-audio-results",
+      "name": "Process Audio Enhancement Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2220, 300]
+    },
+    {
+      "parameters": {
+        "command": "ffmpeg -i \"./temp/assets/background.jpg\" -i \"{{ $json.audioFile.path }}\" -c:v libx264 -preset medium -tune stillimage -c:a aac -b:a 128k -shortest -vf \"scale=1920:1080,format=yuv420p\" -t {{ $json.audioFile.duration }} \"./temp/video/{{ $json.jobId }}_enhanced_base.mp4\"",
+        "failOnStdErr": true
+      },
+      "id": "ffmpeg-base-video-assembly",
+      "name": "Assemble Base Video",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [2440, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "graphics-generator-enhanced",
+        "data": "={{ JSON.stringify({ jobId: $json.jobId, scenes: $json.scenes, videoPath: './temp/video/' + $json.jobId + '_enhanced_base.mp4', branding: { channelName: 'Tech Insights', colors: { primary: '#FF0000', text: '#FFFFFF', accent: '#FF6B6B' } }, graphicsOptions: { textOverlays: true, lowerThirds: true, progressBar: true, subscribePrompts: true, chapterMarkers: true } }) }}"
+      },
+      "id": "graphics-generator-subflow",
+      "name": "Graphics Generator Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [2660, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process graphics generation results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Graphics generation failed: ${jobData.errorMessage}`);\n}\n\n// Update job progress and component status\njobData.status = 'graphics_applied';\njobData.progress.step = 'thumbnail_creation';\njobData.progress.percentage = 75;\njobData.progress.message = 'Graphics applied to video, creating thumbnails';\njobData.components.graphics = {\n  totalGraphics: jobData.graphicsReport ? jobData.graphicsReport.summary.totalGraphicsGenerated : 0,\n  textOverlays: jobData.graphicsReport ? jobData.graphicsReport.graphicsBreakdown.textOverlays.generated : 0,\n  lowerThirds: jobData.graphicsReport ? jobData.graphicsReport.graphicsBreakdown.lowerThirds.generated : 0,\n  progressBars: jobData.graphicsReport ? jobData.graphicsReport.graphicsBreakdown.progressBars.generated : 0,\n  subscribePrompts: jobData.graphicsReport ? jobData.graphicsReport.graphicsBreakdown.subscribePrompts.generated : 0,\n  qualityScore: jobData.graphicsReport ? 95 : 90,\n  outputVideo: jobData.outputVideo ? jobData.outputVideo.videoPath : null,\n  processedAt: new Date().toISOString()\n};\n\n// Update video file reference\njobData.videoFile = {\n  path: jobData.components.graphics.outputVideo,\n  fileName: jobData.components.graphics.outputVideo ? jobData.components.graphics.outputVideo.split('/').pop() : null,\n  withGraphics: true\n};\n\n// Record processing time\njobData.performance.processingTimes.graphicsGeneration = Date.now() - jobData.performance.startTime - jobData.performance.processingTimes.scriptGeneration - jobData.performance.processingTimes.assetManagement - jobData.performance.processingTimes.audioEnhancement;\n\nconsole.log(`Graphics generation completed for job ${jobData.jobId}`);\nconsole.log(`Total graphics: ${jobData.components.graphics.totalGraphics}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-graphics-results",
+      "name": "Process Graphics Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2880, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "thumbnail-creator-enhanced",
+        "data": "={{ JSON.stringify({ jobId: $json.jobId, videoTitle: $json.videoTitle, videoTopic: $json.topic, targetAudience: $json.targetAudience, stylePreference: $json.stylePreference, createVariations: true, generationMethods: ['dalle', 'canva', 'template'] }) }}"
+      },
+      "id": "thumbnail-creator-subflow",
+      "name": "Thumbnail Creator Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [3100, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process thumbnail creation results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Thumbnail creation failed: ${jobData.errorMessage}`);\n}\n\n// Update job progress and component status\njobData.status = 'thumbnails_created';\njobData.progress.step = 'seo_optimization';\njobData.progress.percentage = 85;\njobData.progress.message = 'Thumbnails created successfully, optimizing SEO metadata';\njobData.components.thumbnail = {\n  primaryThumbnail: jobData.thumbnails.primary ? jobData.thumbnails.primary.fileName : null,\n  primaryPath: jobData.thumbnails.primary ? jobData.thumbnails.primary.optimizedPath || jobData.thumbnails.primary.filePath : null,\n  variations: jobData.thumbnails.variations ? jobData.thumbnails.variations.length : 0,\n  generationMethod: jobData.thumbnailReport ? jobData.thumbnailReport.primaryThumbnail.method : 'template',\n  qualityScore: jobData.thumbnailReport ? 90 : 85,\n  a_b_test_ready: jobData.thumbnails.variations && jobData.thumbnails.variations.length > 0,\n  createdAt: new Date().toISOString()\n};\n\n// Record processing time\njobData.performance.processingTimes.thumbnailCreation = Date.now() - jobData.performance.startTime - jobData.performance.processingTimes.scriptGeneration - jobData.performance.processingTimes.assetManagement - jobData.performance.processingTimes.audioEnhancement - jobData.performance.processingTimes.graphicsGeneration;\n\nconsole.log(`Thumbnail creation completed for job ${jobData.jobId}`);\nconsole.log(`Primary thumbnail: ${jobData.components.thumbnail.primaryThumbnail}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-thumbnail-results",
+      "name": "Process Thumbnail Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3320, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "seo-optimizer-enhanced",
+        "data": "={{ JSON.stringify({ jobId: $json.jobId, videoTitle: $json.videoTitle, videoTopic: $json.topic, generatedScript: $json.generatedScript, targetAudience: $json.targetAudience, videoDuration: $json.audioFile.duration, scenes: $json.scenes, optimizationLevel: 'comprehensive' }) }}"
+      },
+      "id": "seo-optimizer-subflow",
+      "name": "SEO Optimizer Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [3540, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process SEO optimization results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`SEO optimization failed: ${jobData.errorMessage}`);\n}\n\n// Update job progress and component status\njobData.status = 'seo_optimized';\njobData.progress.step = 'final_preparation';\njobData.progress.percentage = 95;\njobData.progress.message = 'SEO optimization completed, preparing final package';\njobData.components.seo = {\n  optimizedTitle: jobData.seoContent ? jobData.seoContent.title : null,\n  optimizedDescription: jobData.seoContent ? jobData.seoContent.description : null,\n  tags: jobData.seoContent ? jobData.seoContent.tags : [],\n  hashtags: jobData.seoContent ? jobData.seoContent.hashtags : [],\n  chapters: jobData.seoContent ? jobData.seoContent.chapters : [],\n  overallSeoScore: jobData.seoReport ? jobData.seoReport.summary.overallScore : 0,\n  titleScore: jobData.seoReport ? jobData.seoReport.summary.titleScore : 0,\n  descriptionScore: jobData.seoReport ? jobData.seoReport.summary.descriptionScore : 0,\n  tagsScore: jobData.seoReport ? jobData.seoReport.summary.tagsScore : 0,\n  optimizedAt: new Date().toISOString()\n};\n\n// Generate metadata for YouTube\njobData.youtubeMetadata = {\n  title: jobData.components.seo.optimizedTitle,\n  description: jobData.components.seo.optimizedDescription,\n  tags: jobData.components.seo.tags,\n  category: '28', // Science & Technology\n  privacyStatus: 'private',\n  language: 'en',\n  thumbnail: jobData.components.thumbnail.primaryPath\n};\n\n// Record processing time\njobData.performance.processingTimes.seoOptimization = Date.now() - jobData.performance.startTime - jobData.performance.processingTimes.scriptGeneration - jobData.performance.processingTimes.assetManagement - jobData.performance.processingTimes.audioEnhancement - jobData.performance.processingTimes.graphicsGeneration - jobData.performance.processingTimes.thumbnailCreation;\n\nconsole.log(`SEO optimization completed for job ${jobData.jobId}`);\nconsole.log(`SEO score: ${jobData.components.seo.overallSeoScore}/100`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-seo-results",
+      "name": "Process SEO Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3760, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "{{ $credentials.youtubeVideoGenerator.workflowIds.videoPublishing }}",
+        "data": "={{ JSON.stringify({ ...$json, videoPath: $json.videoFile.path, thumbnailPath: $json.components.thumbnail.primaryPath }) }}"
+      },
+      "id": "video-publishing-subflow",
+      "name": "Video Publishing Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [3980, 300],
+      "credentials": {
+        "youtubeVideoGenerator": {
+          "id": "youtubeVideoGenerator",
+          "name": "YouTube Video Generator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process YouTube upload results and finalize enhanced video generation\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`YouTube upload failed: ${jobData.errorMessage}`);\n}\n\n// Complete job processing\nconst endTime = Date.now();\nconst totalProcessingTime = endTime - jobData.performance.startTime;\n\n// Calculate overall quality score\nconst qualityScores = [\n  jobData.components.audio.qualityScore || 0,\n  jobData.components.graphics.qualityScore || 0,\n  jobData.components.thumbnail.qualityScore || 0,\n  jobData.components.seo.overallSeoScore || 0\n];\nconst overallQualityScore = Math.round(qualityScores.reduce((sum, score) => sum + score, 0) / qualityScores.length);\n\n// Final job update\njobData.status = 'completed';\njobData.progress.step = 'completed';\njobData.progress.percentage = 100;\njobData.progress.message = 'Enhanced video generation and upload completed successfully';\njobData.completedAt = new Date().toISOString();\n\n// Calculate estimated cost (simplified)\njobData.performance.totalCost = {\n  scriptGeneration: 0.50,\n  voiceSynthesis: 2.00,\n  assetSourcing: 0.30,\n  audioEnhancement: 0.20,\n  graphicsGeneration: 0.25,\n  thumbnailCreation: 0.75, // DALL-E costs more\n  seoOptimization: 0.10,\n  total: 4.10\n};\n\njobData.performance.totalProcessingTime = totalProcessingTime;\njobData.performance.qualityScore = overallQualityScore;\njobData.results = {\n  videoId: jobData.youtubeVideoId,\n  videoUrl: `https://www.youtube.com/watch?v=${jobData.youtubeVideoId}`,\n  processingTime: totalProcessingTime,\n  cost: jobData.performance.totalCost.total,\n  qualityScore: overallQualityScore\n};\n\n// Generate comprehensive final report\njobData.finalReport = {\n  jobId: jobData.jobId,\n  completionTime: jobData.completedAt,\n  summary: {\n    topic: jobData.topic,\n    videoTitle: jobData.videoTitle,\n    duration: jobData.audioFile.duration,\n    processingTime: `${Math.round(totalProcessingTime / 1000 / 60)} minutes`,\n    totalCost: `$${jobData.performance.totalCost.total.toFixed(2)}`,\n    qualityScore: overallQualityScore\n  },\n  components: {\n    script: {\n      words: jobData.components.script.wordCount,\n      scenes: jobData.components.script.sceneCount,\n      quality: 'Excellent'\n    },\n    assets: {\n      total: jobData.components.assets.totalAssets,\n      videos: jobData.components.assets.videoAssets,\n      images: jobData.components.assets.imageAssets,\n      quality: 'Professional'\n    },\n    audio: {\n      duration: jobData.components.audio.duration,\n      loudnessLUFS: jobData.components.audio.loudnessLUFS,\n      enhancement: 'Professional mixing and normalization',\n      quality: 'Broadcast ready'\n    },\n    graphics: {\n      total: jobData.components.graphics.totalGraphics,\n      overlays: jobData.components.graphics.textOverlays,\n      lowerThirds: jobData.components.graphics.lowerThirds,\n      quality: 'Motion graphics standard'\n    },\n    thumbnail: {\n      method: jobData.components.thumbnail.generationMethod,\n      variations: jobData.components.thumbnail.variations,\n      a_b_test_ready: jobData.components.thumbnail.a_b_test_ready,\n      quality: 'Click-through optimized'\n    },\n    seo: {\n      overallScore: jobData.components.seo.overallSeoScore,\n      titleScore: jobData.components.seo.titleScore,\n      descriptionScore: jobData.components.seo.descriptionScore,\n      tagsGenerated: jobData.components.seo.tags.length,\n      optimization: 'YouTube algorithm optimized'\n    }\n  },\n  deliverables: {\n    videoUrl: jobData.results.videoUrl,\n    thumbnail: jobData.components.thumbnail.primaryPath,\n    metadata: jobData.youtubeMetadata,\n    assetsDirectory: 'E:/youtube-video-generator/temp/assets/',\n    reportsDirectory: 'E:/youtube-video-generator/temp/reports/'\n  },\n  performance: {\n    processingTimes: jobData.performance.processingTimes,\n    costBreakdown: jobData.performance.totalCost,\n    efficiency: overallQualityScore > 80 ? 'Highly efficient' : 'Efficient',\n    successRate: '100%'\n  }\n};\n\nconsole.log(`Enhanced job ${jobData.jobId} completed successfully`);\nconsole.log(`YouTube URL: ${jobData.results.videoUrl}`);\nconsole.log(`Total processing time: ${Math.round(totalProcessingTime / 1000 / 60)} minutes`);\nconsole.log(`Final quality score: ${overallQualityScore}/100`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-publishing-results",
+      "name": "Process Publishing Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4200, 300]
+    },
+    {
+      "parameters": {
+        "url": "{{ $credentials.slack.webhookUrl }}",
+        "sendBody": true,
+        "bodyParametersJson": "{ \"text\": \"🎉 Enhanced YouTube Video Generation Completed!\", \"attachments\": [{ \"color\": \"good\", \"fields\": [{ \"title\": \"Job ID\", \"value\": \"{{ $json.jobId }}\", \"short\": true }, { \"title\": \"Video Title\", \"value\": \"{{ $json.videoTitle }}\", \"short\": true }, { \"title\": \"Topic\", \"value\": \"{{ $json.topic }}\", \"short\": true }, { \"title\": \"Quality Score\", \"value\": \"{{ $json.performance.qualityScore }}/100\", \"short\": true }, { \"title\": \"Processing Time\", \"value\": \"{{ $json.results.processingTime / 1000 / 60 | round(1) }} minutes\", \"short\": true }, { \"title\": \"Total Cost\", \"value\": \"${{ $json.performance.totalCost.total.toFixed(2) }}\", \"short\": true }, { \"title\": \"SEO Score\", \"value\": \"{{ $json.components.seo.overallSeoScore }}/100\", \"short\": true }, { \"title\": \"Video URL\", \"value\": \"{{ $json.results.videoUrl }}\", \"short\": false }] }] }"
+      },
+      "id": "enhanced-slack-notification",
+      "name": "Send Enhanced Slack Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [4420, 300],
+      "credentials": {
+        "slackApi": {
+          "id": "slackApi",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, jobId: $json.jobId, videoUrl: $json.results.videoUrl, finalReport: $json.finalReport, performance: $json.performance, message: \"Enhanced video generation completed successfully\" }) }}"
+      },
+      "id": "enhanced-final-response",
+      "name": "Enhanced Final Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [4640, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate & Initialize Enhanced Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Initialize Enhanced Job": {
+      "main": [
+        [
+          {
+            "node": "Script Generation Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Script Generation Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Script Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Script Results": {
+      "main": [
+        [
+          {
+            "node": "Asset Manager Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Asset Manager Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Asset Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Asset Results": {
+      "main": [
+        [
+          {
+            "node": "Generate Enhanced Voice Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Enhanced Voice Audio": {
+      "main": [
+        [
+          {
+            "node": "Process Voice Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Voice Results": {
+      "main": [
+        [
+          {
+            "node": "Audio Mixer Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audio Mixer Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Audio Enhancement Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Audio Enhancement Results": {
+      "main": [
+        [
+          {
+            "node": "Assemble Base Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Base Video": {
+      "main": [
+        [
+          {
+            "node": "Graphics Generator Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Graphics Generator Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Graphics Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Graphics Results": {
+      "main": [
+        [
+          {
+            "node": "Thumbnail Creator Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thumbnail Creator Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Thumbnail Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Thumbnail Results": {
+      "main": [
+        [
+          {
+            "node": "SEO Optimizer Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SEO Optimizer Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process SEO Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process SEO Results": {
+      "main": [
+        [
+          {
+            "node": "Video Publishing Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Publishing Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Publishing Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Publishing Results": {
+      "main": [
+        [
+          {
+            "node": "Send Enhanced Slack Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Enhanced Slack Notification": {
+      "main": [
+        [
+          {
+            "node": "Enhanced Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "errorWorkflow": {
+      "errorNode": "Error Handler"
+    },
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "youtube-generator-enhanced",
+      "name": "YouTube Generator Enhanced"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

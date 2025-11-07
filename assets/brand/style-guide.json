@@ -1,0 +1,66 @@
+{
+  "branding": {
+    "channel_name": "Tech Insights",
+    "slogan": "Where Technology Meets Innovation",
+    "watermark": {
+      "position": "bottom-right",
+      "opacity": 0.3,
+      "size": "10%"
+    }
+  },
+  "typography": {
+    "font_family": "Arial",
+    "font_weights": {
+      "light": 300,
+      "regular": 400,
+      "bold": 700
+    },
+    "line_heights": {
+      "tight": 1.2,
+      "normal": 1.5,
+      "loose": 1.8
+    }
+  },
+  "spacing": {
+    "margins": {
+      "small": 20,
+      "medium": 40,
+      "large": 80
+    },
+    "padding": {
+      "small": 10,
+      "medium": 20,
+      "large": 40
+    }
+  },
+  "animation": {
+    "durations": {
+      "fade_in": 0.5,
+      "fade_out": 0.5,
+      "slide_in": 0.8,
+      "slide_out": 0.8
+    },
+    "easing": {
+      "ease_in": "ease-in",
+      "ease_out": "ease-out",
+      "ease_in_out": "ease-in-out"
+    }
+  },
+  "lower_thirds": {
+    "height": 120,
+    "corner_radius": 10,
+    "border_width": 2,
+    "animation_duration": 0.5
+  },
+  "progress_bar": {
+    "height": 8,
+    "corner_radius": 4,
+    "animation_duration": 1.0
+  },
+  "subscribe_prompt": {
+    "display_duration": 5,
+    "interval_seconds": 180,
+    "animation_in": "slide_in_right",
+    "animation_out": "slide_out_right"
+  }
+}

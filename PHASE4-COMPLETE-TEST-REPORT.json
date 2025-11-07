@@ -1,0 +1,38 @@
+{
+  "test_summary": {
+    "total_tests": 8,
+    "total_passed": 6,
+    "total_failed": 2,
+    "success_rate": 75.0,
+    "total_duration": 0.15902972221374512
+  },
+  "category_results": {
+    "voice_cloning": {
+      "tests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    "advanced_editing": {
+      "tests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    "content_calendar": {
+      "tests": 0,
+      "passed": 0,
+      "failed": 0
+    },
+    "intelligence_workflows": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "integration": {
+      "tests": 6,
+      "passed": 4,
+      "failed": 2
+    }
+  },
+  "timestamp": "2025-11-06T22:20:11.165547",
+  "system_ready": false
+}

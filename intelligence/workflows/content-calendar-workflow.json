@@ -1,0 +1,182 @@
+{
+  "name": "Content Calendar Integration Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "content-calendar",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Content Calendar Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Validate content calendar request\nconst { action, videoId, title, description, scheduledTime, duration, tags, strategyId, calendarId } = $input.first().json;\n\n// Required validation\nif (!action) {\n  throw new Error('Action is required');\n}\n\nconst validActions = ['schedule', 'update', 'cancel', 'generate-calendar', 'sync-calendar', 'get-insights'];\nif (!validActions.includes(action)) {\n  throw new Error(`Invalid action: ${action}. Use: ${validActions.join(', ')}`);\n}\n\n// Validate required fields for scheduling\nif (action === 'schedule' && (!videoId || !title || !scheduledTime)) {\n  throw new Error('videoId, title, and scheduledTime are required for scheduling');\n}\n\n// Validate scheduled time format\nif (scheduledTime && isNaN(Date.parse(scheduledTime))) {\n  throw new Error('Invalid scheduledTime format. Use ISO 8601 format.');\n}\n\n// Validate duration\nif (duration && (duration < 1 || duration > 480)) {\n  throw new Error('Duration must be between 1 and 480 minutes (8 hours)');\n}\n\n// Validate tags\nif (tags && !Array.isArray(tags)) {\n  throw new Error('Tags must be an array');\n}\n\nconst requestId = `calendar_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\nreturn {\n  requestId,\n  action,\n  videoId,\n  title,\n  description,\n  scheduledTime,\n  duration: duration || 15,\n  tags: tags || [],\n  strategyId,\n  calendarId,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "validate-request",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {\n          "options": {\n            "caseSensitive": true,\n            "leftValue": "",\n            "typeValidation": "strict"\n          },\n          "conditions": [\n            {\n              "id": "schedule-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "schedule",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            },\n            {\n              "id": "update-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "update",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            },\n            {\n              "id": "cancel-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "cancel",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            },\n            {\n              "id": "generate-calendar-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "generate-calendar",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            },\n            {\n              "id": "sync-calendar-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "sync-calendar",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            },\n            {\n              "id": "get-insights-condition",\n              "leftValue": "={{ $json.action }}",\n              "rightValue": "get-insights",\n              "operator": {\n                "type": "string",\n                "operation": "equals"\n              }\n            }\n          ],\n          "combinator": "or"\n        },
+        "options": {}
+      },
+      "id": "route-action",
+      "name": "Route Action",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Schedule content\nconst { videoId, title, description, scheduledTime, duration, tags } = items[0].json;\n\n// Parse scheduled time\nconst scheduleDate = new Date(scheduledTime);\n\n// Validate scheduling constraints\nconst now = new Date();\nif (scheduleDate <= now) {\n  throw new Error('Scheduled time must be in the future');\n}\n\n// Check working hours (9 AM - 6 PM, Monday - Friday)\nconst dayOfWeek = scheduleDate.getDay();\nconst hour = scheduleDate.getHours();\n\nif (dayOfWeek === 0 || dayOfWeek === 6) {\n  console.warn('Warning: Scheduling on weekend');\n}\n\nif (hour < 9 || hour > 18) {\n  console.warn('Warning: Scheduling outside working hours');\n}\n\n// Generate calendar event details\nconst eventId = `evt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\nconst endDate = new Date(scheduleDate.getTime() + duration * 60000);\n\nconst calendarEvent = {\n  id: eventId,\n  summary: `🎥 YouTube: ${title}`,\n  description: `${description}\\n\\nVideo ID: ${videoId}\\nTags: ${tags.join(', ')}`,\n  start: {\n    dateTime: scheduleDate.toISOString(),\n    timeZone: 'UTC'\n  },\n  end: {\n    dateTime: endDate.toISOString(),\n    timeZone: 'UTC'\n  },\n  reminders: {\n    useDefault: false,\n    overrides: [\n      { method: 'email', minutes: 60 },\n      { method: 'popup', minutes: 30 }\n    ]\n  },\n  colorId: '2', // Green\n  extendedProperties: {\n    private: {\n      videoId,\n      source: 'youtube-generator',\n      scheduledAt: new Date().toISOString()\n    }\n  }\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    calendarEvent,\n    eventId,\n    status: 'scheduled',\n    scheduleDate: scheduleDate.toISOString(),\n    endDate: endDate.toISOString()\n  }\n}];"
+      },
+      "id": "schedule-content",
+      "name": "Schedule Content",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Update existing schedule\nconst { videoId, title, description, scheduledTime, duration, tags } = items[0].json;\n\n// In real implementation, this would:\n// 1. Find existing schedule by videoId\n// 2. Validate update permissions\n// 3. Update calendar event\n\nconst updatedEvent = {\n  id: videoId,\n  summary: `🎥 YouTube: ${title}`,\n  description: `${description}\\n\\nVideo ID: ${videoId}\\nTags: ${tags.join(', ')}`,\n  start: {\n    dateTime: new Date(scheduledTime).toISOString(),\n    timeZone: 'UTC'\n  },\n  end: {\n    dateTime: new Date(new Date(scheduledTime).getTime() + duration * 60000).toISOString(),\n    timeZone: 'UTC'\n  },\n  updated: new Date().toISOString()\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    updatedEvent,\n    status: 'updated',\n    updatedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "update-schedule",
+      "name": "Update Schedule",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 320]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Cancel scheduled content\nconst { videoId } = items[0].json;\n\nif (!videoId) {\n  throw new Error('Video ID is required to cancel schedule');\n}\n\n// In real implementation, this would:\n// 1. Find existing calendar event\n// 2. Delete or update event status\n// 3. Send cancellation notification\n\nconst cancelledEvent = {\n  id: videoId,\n  status: 'cancelled',\n  cancelledAt: new Date().toISOString(),\n  reason: 'User requested cancellation'\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    cancelledEvent,\n    status: 'cancelled',\n    cancelledAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "cancel-schedule",
+      "name": "Cancel Schedule",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 440]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Generate content calendar\nconst { strategyId } = items[0].json;\n\n// Mock content strategy\nconst strategies = {\n  'consistent_creator': {\n    postingFrequency: { video: 3, short: 7 },\n    contentPillars: ['educational', 'entertainment', 'community'],\n    optimalTimes: ['10:00', '18:00']\n  },\n  'viral_content': {\n    postingFrequency: { video: 5, short: 14 },\n    contentPillars: ['trending', 'controversial', 'challenges'],\n    optimalTimes: ['12:00', '16:00', '20:00']\n  },\n  'educational_channel': {\n    postingFrequency: { video: 2, short: 3 },\n    contentPillars: ['tutorials', 'explanations', 'case_studies'],\n    optimalTimes: ['09:00', '14:00']\n  }\n};\n\nconst strategy = strategies[strategyId] || strategies['consistent_creator'];\n\n// Generate 30-day calendar\nconst calendar = [];\nconst startDate = new Date();\nstartDate.setDate(startDate.getDate() + 7); // Start from next week\n\nfor (let i = 0; i < 30; i++) {\n  const currentDate = new Date(startDate);\n  currentDate.setDate(startDate.getDate() + i);\n  \n  // Skip weekends for this example\n  if (currentDate.getDay() === 0 || currentDate.getDay() === 6) continue;\n  \n  // Generate content for each optimal time\n  strategy.optimalTimes.forEach(time => {\n    const [hours, minutes] = time.split(':').map(Number);\n    const scheduledDate = new Date(currentDate);\n    scheduledDate.setHours(hours, minutes, 0, 0);\n    \n    // Select content pillar\n    const pillar = strategy.contentPillars[Math.floor(Math.random() * strategy.contentPillars.length)];\n    \n    // Generate content idea\n    const contentIdeas = {\n      educational: ['How to Master...', 'Understanding...', 'Complete Guide to...'],\n      entertainment: ['Top 10...', 'Funniest...', 'Most Amazing...'],\n      community: ['Viewer Questions:', 'Community Spotlight:', 'Fan Friday:'],\n      trending: ['Reacting to...', 'My Take on...', 'Breaking Down...'],\n      tutorials: ['Step by Step:', 'Tutorial:', 'How I...'],\n      explanations: ['Explained:', 'The Science of...', 'Why...']\n    };\n    \n    const ideas = contentIdeas[pillar] || contentIdeas.educational;\n    const title = ideas[Math.floor(Math.random() * ideas.length)] + ' Topic ' + (i + 1);\n    \n    calendar.push({\n      date: scheduledDate.toISOString().split('T')[0],\n      time: time,\n      title,\n      contentPillar: pillar,\n      estimatedDuration: Math.floor(Math.random() * 30) + 10,\n      contentType: Math.random() > 0.7 ? 'short' : 'video',\n      priority: Math.random() > 0.5 ? 'high' : 'medium',\n      tags: [pillar, 'content', 'youtube']\n    });\n  });\n}\n\nreturn [{\n  json: {\n    ...items[0].json,\n    calendar,\n    strategy,\n    totalItems: calendar.length,\n    generatedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "generate-calendar",
+      "name": "Generate Calendar",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 560]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Sync with external calendar (Google Calendar)\nconst { calendarId } = items[0].json;\n\n// Mock sync process\nconsole.log('Syncing with Google Calendar...');\n\n// In real implementation, this would:\n// 1. Authenticate with Google Calendar API\n// 2. Fetch existing events\n// 3. Compare with local schedules\n// 4. Sync changes\n\nconst syncResult = {\n  synced: true,\n  calendarId: calendarId || 'primary',\n  eventsCreated: 5,\n  eventsUpdated: 2,\n  eventsDeleted: 0,\n  conflicts: 0,\n  lastSync: new Date().toISOString()\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    syncResult,\n    action: 'sync-completed'\n  }\n}];"
+      },
+      "id": "sync-calendar",
+      "name": "Sync Calendar",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 680]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Get analytics insights\nconst { startDate, endDate } = items[0].json;\n\n// Generate mock analytics data\nconst insights = {\n  period: {\n    start: startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),\n    end: endDate || new Date().toISOString()\n  },\n  scheduled: {\n    total: 45,\n    completed: 38,\n    cancelled: 3,\n    pending: 4,\n    completionRate: 84.4\n  },\n  performance: {\n    averageViews: 12500,\n    averageEngagement: 5.2,\n    bestPerformingPillar: 'educational',\n    optimalPostingTime: '18:00',\n    contentMix: {\n      educational: 40,\n      entertainment: 30,\n      community: 20,\n      trending: 10\n    }\n  },\n  trends: {\n    growingTopics: ['AI tools', 'Content creation', 'Digital marketing'],\n    decliningTopics: ['Basic tutorials'],\n    seasonalTrends: ['Holiday content', 'Year-end reviews']\n  },\n  recommendations: [\n    'Increase educational content by 20%',\n    'Post more consistently at 18:00',\n    'Focus on AI-related topics',\n    'Create more community engagement content'\n  ]\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    insights,\n    generatedAt: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "get-insights",
+      "name": "Get Insights",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 800]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/calendar/v3/calendars/{{$json.calendarId || 'primary'}}/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$credentials.googleCalendar.accessToken}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "calendarEvent",
+              "value": "={{$json.calendarEvent}}"
+            }
+          ]
+        }
+      },
+      "id": "google-calendar-api",
+      "name": "Google Calendar API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Process calendar response and log metrics\nconst { requestId, action, calendarEvent, syncResult, insights, calendar } = items[0].json;\n\nconst metrics = {\n  requestId,\n  action,\n  timestamp: new Date().toISOString(),\n  success: true\n};\n\n// Add action-specific metrics\nswitch (action) {\n  case 'schedule':\n    metrics.eventCreated = true;\n    metrics.eventId = calendarEvent.id;\n    break;\n  case 'update':\n    metrics.eventUpdated = true;\n    break;\n  case 'cancel':\n    metrics.eventCancelled = true;\n    break;\n  case 'generate-calendar':\n    metrics.calendarGenerated = true;\n    metrics.totalItems = calendar?.length || 0;\n    break;\n  case 'sync-calendar':\n    metrics.syncCompleted = true;\n    metrics.syncStats = syncResult;\n    break;\n  case 'get-insights':\n    metrics.insightsGenerated = true;\n    metrics.completionRate = insights?.scheduled?.completionRate || 0;\n    break;\n}\n\nconsole.log('Content Calendar Metrics:', JSON.stringify(metrics, null, 2));\n\nreturn [{\n  json: {\n    ...items[0].json,\n    metrics,\n    response: {\n      success: true,\n      action,\n      requestId,\n      timestamp: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "process-response",
+      "name": "Process Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{{\n  success: items[0].json.response.success,\n  action: items[0].json.action,\n  requestId: items[0].json.requestId,\n  data: {\n    calendarEvent: items[0].json.calendarEvent,\n    cancelledEvent: items[0].json.cancelledEvent,\n    updatedEvent: items[0].json.updatedEvent,\n    calendar: items[0].json.calendar,\n    syncResult: items[0].json.syncResult,\n    insights: items[0].json.insights\n  },\n  metrics: items[0].json.metrics,\n  timestamp: items[0].json.response.timestamp\n}}}"
+      },
+      "id": "webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1560, 300]
+    }
+  ],
+  "connections": {
+    "Content Calendar Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Route Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Action": {
+      "main": [
+        [
+          {
+            "node": "Schedule Content",
+            "type": "main",
+            "index": 0
+          },\n          {\n            \"node\": \"Update Schedule\",\n            \"type\": \"main\",\n            \"index\": 0\n          },\n          {\n            \"node\": \"Cancel Schedule\",\n            \"type\": \"main\",\n            \"index\": 0\n          },\n          {\n            \"node\": \"Generate Calendar\",\n            \"type\": \"main\",\n            \"index\": 0\n          },\n          {\n            \"node\": \"Sync Calendar\",\n            \"type\": \"main\",\n            \"index\": 0\n          },\n          {\n            \"node\": \"Get Insights\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Schedule Content\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Update Schedule\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Cancel Schedule\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Generate Calendar\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Sync Calendar\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Get Insights\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Process Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    },\n    \"Process Response\": {\n      \"main\": [\n        [\n          {\n            \"node\": \"Webhook Response\",\n            \"type\": \"main\",\n            \"index\": 0\n          }\n        ]\n      ]\n    }\n  },\n  \"pinData\": {},\n  \"settings\": {\n    \"executionOrder\": \"v1\"\n  },\n  \"staticData\": null,\n  \"tags\": [\n    {\n      \"createdAt\": \"2025-11-06T00:00:00.000Z\",\n      \"updatedAt\": \"2025-11-06T00:00:00.000Z\",\n      \"id\": \"youtube-generator\",\n      \"name\": \"YouTube Generator\"\n    }\n  ],\n  \"triggerCount\": 0,\n  \"updatedAt\": \"2025-11-06T00:00:00.000Z\",\n  \"versionId\": \"1\"\n}

@@ -1,0 +1,163 @@
+{
+  "name": "YouTube Video Generator - Video Publishing Subflow",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Initialize video publishing process\nconst jobData = $input.first().json;\n\nconsole.log(`Starting video publishing for job: ${jobData.jobId}`);\nconsole.log(`Video file: ${jobData.videoFile.path}`);\nconsole.log(`Title: ${jobData.youtubeMetadata.title}`);\n\n// Validate video file exists\nif (!jobData.videoFile || !jobData.videoFile.path) {\n  throw new Error('Video file path not found in job data');\n}\n\n// Prepare YouTube upload data\nconst uploadData = {\n  videoFilePath: jobData.videoFile.path,\n  title: jobData.youtubeMetadata.title,\n  description: jobData.youtubeMetadata.description,\n  tags: jobData.youtubeMetadata.tags,\n  categoryId: jobData.youtubeMetadata.category,\n  privacyStatus: jobData.youtubeMetadata.privacyStatus,\n  language: jobData.youtubeMetadata.language,\n  notifySubscribers: false,\n  embeddable: true,\n  publicStatsViewable: true\n};\n\n// Add job metadata\njobData.publishingData = {\n  uploadData: uploadData,\n  uploadStartedAt: new Date().toISOString(),\n  uploadStatus: 'initializing'\n};\n\nreturn {\n  json: {\n    jobData: jobData,\n    uploadData: uploadData\n  }\n};"
+      },
+      "id": "prepare-publishing",
+      "name": "Prepare Video Publishing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "youtube",
+        "operation": "upload",
+        "videoFilePath": "={{ $json.uploadData.videoFilePath }}",
+        "title": "={{ $json.uploadData.title }}",
+        "description": "={{ $json.uploadData.description }}",
+        "tags": "={{ $json.uploadData.tags }}",
+        "categoryId": "={{ $json.uploadData.categoryId }}",
+        "privacyStatus": "={{ $json.uploadData.privacyStatus }}",
+        "language": "={{ $json.uploadData.language }}",
+        "notifySubscribers": "={{ $json.uploadData.notifySubscribers }}",
+        "embeddable": "={{ $json.uploadData.embeddable }}",
+        "publicStatsViewable": "={{ $json.uploadData.publicStatsViewable }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "youtube-upload",
+      "name": "Upload to YouTube",
+      "type": "@n8n/n8n-nodes-langchain.youtube",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "googleYouTubeOAuth2Api": {
+          "id": "googleYouTubeOAuth2Api",
+          "name": "Google YouTube OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process YouTube upload results\nconst jobData = $input.first().json.jobData;\nconst uploadResponse = $input.first().json.output;\n\nif (!uploadResponse || !uploadResponse.id) {\n  throw new Error('Invalid response from YouTube upload');\n}\n\n// Extract video information\nconst videoId = uploadResponse.id;\nconst videoUrl = `https://www.youtube.com/watch?v=${videoId}`;\n\n// Update job data with YouTube results\njobData.youtubeVideoId = videoId;\njobData.youtubeVideoUrl = videoUrl;\njobData.publishingData.uploadCompletedAt = new Date().toISOString();\njobData.publishingData.uploadStatus = 'completed';\njobData.publishingData.youtubeResponse = uploadResponse;\n\n// Calculate upload statistics\nconst uploadStartTime = new Date(jobData.publishingData.uploadStartedAt);\nconst uploadCompletedTime = new Date(jobData.publishingData.uploadCompletedAt);\nconst uploadDuration = uploadCompletedTime - uploadStartTime;\n\njobData.publishingData.uploadStats = {\n  duration: uploadDuration,\n  durationFormatted: `${Math.round(uploadDuration / 1000)}s`,\n  fileSize: jobData.videoFile.size || 'unknown',\n  videoDuration: jobData.audioFile.duration || 'unknown'\n};\n\n// Update job progress\njobData.status = 'uploaded';\njobData.progress.step = 'youtube_upload_complete';\njobData.progress.percentage = 90;\njobData.progress.message = `Video uploaded to YouTube: ${videoUrl}`;\n\nconsole.log(`YouTube upload completed for job ${jobData.jobId}:`);\nconsole.log(`- Video ID: ${videoId}`);\nconsole.log(`- Video URL: ${videoUrl}`);\nconsole.log(`- Upload duration: ${jobData.publishingData.uploadStats.durationFormatted}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-upload-results",
+      "name": "Process Upload Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "youtube",
+        "operation": "get",
+        "videoId": "={{ $json.youtubeVideoId }}",
+        "part": "snippet,statistics,contentDetails"
+      },
+      "id": "verify-upload",
+      "name": "Verify YouTube Upload",
+      "type": "@n8n/n8n-nodes-langchain.youtube",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ],
+      "credentials": {
+        "googleYouTubeOAuth2Api": {
+          "id": "googleYouTubeOAuth2Api",
+          "name": "Google YouTube OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Final verification and completion\nconst jobData = $input.first().json;\nconst videoDetails = $input.first().json.output;\n\nif (!videoDetails) {\n  throw new Error('Could not verify video upload on YouTube');\n}\n\n// Extract video statistics and details\nconst snippet = videoDetails.snippet || {};\nconst statistics = videoDetails.statistics || {};\nconst contentDetails = videoDetails.contentDetails || {};\n\n// Create final video metadata\nconst videoMetadata = {\n  videoId: jobData.youtubeVideoId,\n  videoUrl: jobData.youtubeVideoUrl,\n  title: snippet.title,\n  description: snippet.description,\n  tags: snippet.tags || [],\n  categoryId: snippet.categoryId,\n  publishedAt: snippet.publishedAt,\n  channelId: snippet.channelId,\n  channelTitle: snippet.channelTitle,\n  thumbnailUrl: snippet.thumbnails ? snippet.thumbnails.high?.url || snippet.thumbnails.default?.url : null,\n  duration: contentDetails.duration,\n  viewCount: statistics.viewCount || '0',\n  likeCount: statistics.likeCount || '0',\n  commentCount: statistics.commentCount || '0'\n};\n\n// Update job data with final metadata\njobData.videoMetadata = videoMetadata;\njobData.publishingData.verificationCompletedAt = new Date().toISOString();\njobData.publishingData.verificationStatus = 'success';\n\n// Final job completion\njobData.status = 'completed';\njobData.progress.step = 'completed';\njobData.progress.percentage = 100;\njobData.progress.message = `Video processing completed successfully: ${jobData.youtubeVideoUrl}`;\njobData.completedAt = new Date().toISOString();\n\n// Calculate total processing time\nconst processingStartTime = new Date(jobData.createdAt);\nconst processingEndTime = new Date(jobData.completedAt);\nconst totalProcessingTime = processingEndTime - processingStartTime;\n\njobData.processingStats = {\n  totalProcessingTime: totalProcessingTime,\n  totalProcessingTimeFormatted: `${Math.round(totalProcessingTime / 1000 / 60)} minutes`,\n  scriptGenerationTime: jobData.scriptGenerationCompletedAt ? \n    new Date(jobData.scriptGenerationCompletedAt) - processingStartTime : 0,\n  audioGenerationTime: jobData.audioGenerationCompletedAt ?\n    new Date(jobData.audioGenerationCompletedAt) - new Date(jobData.scriptGenerationCompletedAt || jobData.createdAt) : 0,\n  videoAssemblyTime: jobData.videoAssemblyCompletedAt ?\n    new Date(jobData.videoAssemblyCompletedAt) - new Date(jobData.audioGenerationCompletedAt || jobData.createdAt) : 0,\n  uploadTime: jobData.publishingData.uploadDuration || 0\n};\n\nconsole.log(`Job ${jobData.jobId} completed successfully!`);\nconsole.log(`Final video: ${jobData.youtubeVideoUrl}`);\nconsole.log(`Total processing time: ${jobData.processingStats.totalProcessingTimeFormatted}`);\nconsole.log(`Video details:`);\nconsole.log(`- Title: ${videoMetadata.title}`);\nconsole.log(`- Duration: ${videoMetadata.duration}`);\nconsole.log(`- Thumbnail: ${videoMetadata.thumbnailUrl}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "finalize-completion",
+      "name": "Finalize Completion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Prepare Video Publishing": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to YouTube": {
+      "main": [
+        [
+          {
+            "node": "Process Upload Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Upload Results": {
+      "main": [
+        [
+          {
+            "node": "Verify YouTube Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify YouTube Upload": {
+      "main": [
+        [
+          {
+            "node": "Finalize Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "video-publishing",
+      "name": "Video Publishing"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

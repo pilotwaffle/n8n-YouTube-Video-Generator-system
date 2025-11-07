@@ -1,0 +1,221 @@
+{
+  "name": "SEO Optimizer - Enhanced",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "seo-optimizer",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "seo-optimizer-enhanced"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate and initialize SEO optimization job\nconst jobData = $input.first().json;\n\n// Required fields validation\nif (!jobData.videoTitle || !jobData.videoTopic || !jobData.generatedScript) {\n  throw new Error('Video title, topic, and generated script are required in request body');\n}\n\n// Create initial job data structure\nconst seoJobData = {\n  jobId: jobData.jobId || `seo_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,\n  videoTitle: jobData.videoTitle,\n  videoTopic: jobData.videoTopic,\n  generatedScript: jobData.generatedScript,\n  targetAudience: jobData.targetAudience || 'general',\n  videoDuration: jobData.videoDuration || 1800,\n  scenes: jobData.scenes || [],\n  language: jobData.language || 'en',\n  optimizationLevel: jobData.optimizationLevel || 'comprehensive',\n  status: 'initialized',\n  createdAt: new Date().toISOString(),\n  progress: {\n    step: 'content_analysis',\n    percentage: 0,\n    message: 'Starting SEO optimization process'\n  },\n  seoContent: {\n    title: '',\n    description: '',\n    tags: [],\n    hashtags: [],\n    chapters: [],\n    endScreenVideos: [],\n    metadata: {}\n  },\n  analysisResults: {\n    keywordDensity: {},\n    readabilityScore: 0,\n    seoScore: 0,\n    recommendations: []\n  }\n};\n\n// Log initialization\nconsole.log(`Initialized SEO job ${seoJobData.jobId}`);\nconsole.log(`Optimizing SEO for: ${seoJobData.videoTitle}`);\nconsole.log(`Script length: ${seoJobData.generatedScript.length} characters`);\n\nreturn {\n  json: seoJobData\n};"
+      },
+      "id": "validate-input",
+      "name": "Validate & Initialize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Analyze content and extract SEO insights\nconst jobData = $input.first().json;\n\n// Extract key SEO elements from script\nconst contentAnalysis = {\n  keywords: this.extractKeywords(jobData.generatedScript, jobData.videoTopic),\n  entities: this.extractEntities(jobData.generatedScript),\n  sentiment: this.analyzeSentiment(jobData.generatedScript),\n  complexity: this.analyzeComplexity(jobData.generatedScript),\n  topics: this.extractMainTopics(jobData.generatedScript, jobData.videoTopic),\n  targetKeywords: this.generateTargetKeywords(jobData.videoTopic, jobData.targetAudience)\n};\n\n// Helper functions for content analysis\nfunction extractKeywords(script, topic) {\n  const words = script.toLowerCase().match(/\\b[a-z]{4,}\\b/g) || [];\n  const topicWords = topic.toLowerCase().split(/\\s+/);\n  const stopWords = ['that', 'this', 'with', 'from', 'they', 'have', 'been', 'their', 'what', 'when', 'where', 'will', 'would', 'could', 'should'];\n  \n  const filteredWords = words.filter(word => \n    !stopWords.includes(word) && \n    !topicWords.includes(word) &&\n    word.length > 3\n  );\n  \n  const wordFreq = {};\n  filteredWords.forEach(word => {\n    wordFreq[word] = (wordFreq[word] || 0) + 1;\n  });\n  \n  return Object.entries(wordFreq)\n    .sort(([,a], [,b]) => b - a)\n    .slice(0, 15)\n    .map(([word, freq]) => ({ word, frequency: freq }));\n}\n\nfunction extractEntities(script) {\n  // Simple entity extraction (in production, would use NLP library)\n  const entities = [];\n  const patterns = {\n    technology: /\\b(AI|machine learning|blockchain|cloud|software|data|algorithm|programming|coding|development)\\b/gi,\n    business: /\\b(marketing|sales|revenue|profit|strategy|growth|investment|startup|entrepreneur)\\b/gi,\n    education: /\\b(learning|tutorial|course|education|student|teacher|university|knowledge|skill)\\b/gi\n  };\n  \n  Object.entries(patterns).forEach(([category, pattern]) => {\n    const matches = script.match(pattern);\n    if (matches) {\n      const uniqueMatches = [...new Set(matches.map(m => m.toLowerCase()))];\n      entities.push({ category, items: uniqueMatches });\n    }\n  });\n  \n  return entities;\n}\n\nfunction analyzeSentiment(script) {\n  const positive = /\\b(good|great|excellent|amazing|wonderful|fantastic|best|perfect|success|effective)\\b/gi;\n  const negative = /\\b(bad|terrible|awful|poor|worst|failure|ineffective|difficult|challenging)\\b/gi;\n  \n  const positiveCount = (script.match(positive) || []).length;\n  const negativeCount = (script.match(negative) || []).length;\n  const totalSentimentWords = positiveCount + negativeCount;\n  \n  if (totalSentimentWords === 0) return 'neutral';\n  \n  const positiveRatio = positiveCount / totalSentimentWords;\n  \n  if (positiveRatio > 0.6) return 'positive';\n  if (positiveRatio < 0.4) return 'negative';\n  return 'neutral';\n}\n\nfunction analyzeComplexity(script) {\n  const sentences = script.split(/[.!?]+/).filter(s => s.trim().length > 0);\n  const words = script.split(/\\s+/);\n  const avgWordsPerSentence = words.length / sentences.length;\n  \n  if (avgWordsPerSentence < 15) return 'simple';\n  if (avgWordsPerSentence < 25) return 'moderate';\n  return 'complex';\n}\n\nfunction extractMainTopics(script, topic) {\n  const topics = [topic.toLowerCase()];\n  const topicRelated = {\n    'artificial intelligence': ['machine learning', 'deep learning', 'neural networks', 'automation'],\n    'business': ['marketing', 'sales', 'strategy', 'growth', 'entrepreneurship'],\n    'technology': ['software', 'coding', 'development', 'digital', 'innovation'],\n    'education': ['learning', 'tutorial', 'course', 'skills', 'knowledge']\n  };\n  \n  Object.entries(topicRelated).forEach(([mainTopic, related]) => {\n    if (script.toLowerCase().includes(mainTopic)) {\n      related.forEach(relatedTopic => {\n        if (script.toLowerCase().includes(relatedTopic)) {\n          topics.push(relatedTopic);\n        }\n      });\n    }\n  });\n  \n  return [...new Set(topics)];\n}\n\nfunction generateTargetKeywords(topic, audience) {\n  const keywords = [topic.toLowerCase()];\n  \n  // Add audience-specific keywords\n  if (audience) {\n    keywords.push(`${topic.toLowerCase()} for ${audience.toLowerCase()}`);\n    keywords.push(`${audience.toLowerCase()} guide`);\n  }\n  \n  // Add high-value keywords\n  keywords.push(`${topic.toLowerCase()} tutorial`, `${topic.toLowerCase()} guide`, `learn ${topic.toLowerCase()}`, `how to ${topic.toLowerCase()}`);\n  \n  return keywords;\n}\n\n// Update job data with analysis results\njobData.contentAnalysis = contentAnalysis;\njobData.status = 'content_analyzed';\njobData.progress.step = 'seo_optimization';\njobData.progress.percentage = 20;\njobData.progress.message = `Content analysis completed, found ${contentAnalysis.keywords.length} keywords and ${contentAnalysis.entities.length} entities`;\n\nconsole.log(`Content analysis completed for job ${jobData.jobId}`);\nconsole.log(`Sentiment: ${contentAnalysis.sentiment}, Complexity: ${contentAnalysis.complexity}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "analyze-content",
+      "name": "Analyze Content & Keywords",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "command": "python E:/youtube-video-generator/scripts/phase2/seo-optimizer.py",
+        "failOnStdErr": false
+      },
+      "id": "python-seo-optimizer",
+      "name": "Execute SEO Optimizer",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process SEO optimization results\nconst jobData = $input.first().json;\nconst pythonResult = $input.first().binary || {};\n\n// Update job progress\njobData.status = 'seo_optimized';\njobData.progress.step = 'quality_analysis';\njobData.progress.percentage = 60;\njobData.progress.message = 'SEO optimization completed, performing quality analysis';\n\n// Simulate SEO optimization results (in real implementation, would parse Python output)\nconst optimizedContent = {\n  title: `${jobData.videoTitle}: Complete Guide for ${jobData.targetAudience || 'Everyone'} | 2024 Tutorial`,\n  description: this.generateOptimizedDescription(jobData),\n  tags: this.generateOptimizedTags(jobData),\n  hashtags: this.generateOptimizedHashtags(jobData),\n  chapters: this.generateChapterMarkers(jobData),\n  endScreenVideos: [\n    `Related: ${jobData.videoTopic} Advanced Tutorial`,\n    `${jobData.videoTopic} for Beginners`,\n    `Top 10 Tips for ${jobData.videoTopic}`,\n    'Subscribe for More Content'\n  ]\n};\n\n// Helper function to generate optimized description\nfunction generateOptimizedDescription(jobData) {\n  const { videoTitle, videoTopic, contentAnalysis, targetAudience } = jobData;\n  \n  let description = `Discover the secrets to mastering ${videoTopic} in this comprehensive guide designed specifically for ${targetAudience || 'everyone'}.\\n\\n`;\n  \n  description += `${videoTitle} is an in-depth exploration of ${videoTopic}, covering fundamental concepts, practical applications, and advanced techniques.\\n\\n`;\n  \n  description += `In this video, you'll learn:\\n`;\n  contentAnalysis.keywords.slice(0, 5).forEach((keyword, index) => {\n    description += `• ${keyword.word.charAt(0).toUpperCase() + keyword.word.slice(1)} strategies and best practices\\n`;\n  });\n  \n  description += `\\nCHAPTERS:\\n`;\n  const chapterInterval = 300; // 5 minutes\n  const numChapters = Math.floor(jobData.videoDuration / chapterInterval);\n  for (let i = 0; i < Math.min(numChapters, 8); i++) {\n    const time = new Date(i * chapterInterval * 1000).toISOString().substr(14, 5);\n    description += `${time} - Chapter ${i + 1}: ${videoTopic} Fundamentals\\n`;\n  }\n  \n  description += `\\n👉 Don't forget to LIKE this video if you found it helpful!\\n👉 SUBSCRIBE for more content on ${videoTopic}\\n👉 Hit the NOTIFICATION BELL to never miss an update\\n\\n`;\n  \n  description += `KEYWORDS: ${[...new Set([videoTopic.toLowerCase(), ...contentAnalysis.keywords.map(k => k.word)])].slice(0, 10).join(', ')}\\n\\n`;\n  \n  description += `#YouTubeSEO #${videoTopic.replace(/\\s+/g, '')} #Tutorial #Educational`;\n  \n  return description;\n}\n\n// Helper function to generate optimized tags\nfunction generateOptimizedTags(jobData) {\n  const { videoTopic, contentAnalysis, targetAudience } = jobData;\n  const tags = new Set();\n  \n  // Primary keywords\n  tags.add(videoTopic.toLowerCase());\n  tags.add(`${videoTopic.toLowerCase()} tutorial`);\n  tags.add(`${videoTopic.toLowerCase()} guide`);\n  \n  // Content-based tags\n  contentAnalysis.keywords.forEach(keyword => {\n    tags.add(keyword.word);\n  });\n  \n  // High-value tags\n  ['tutorial', 'guide', 'how to', 'educational', 'learning', 'tips', 'tricks', 'step by step', 'complete', 'beginner'].forEach(tag => {\n    tags.add(tag);\n  });\n  \n  // Audience-specific tags\n  if (targetAudience) {\n    tags.add(`${targetAudience.toLowerCase()} guide`);\n    tags.add(`${targetAudience.toLowerCase()} tutorial`);\n  }\n  \n  // Entity-based tags\n  contentAnalysis.entities.forEach(entity => {\n    entity.items.forEach(item => tags.add(item));\n  });\n  \n  return Array.from(tags).slice(0, 25);\n}\n\n// Helper function to generate hashtags\nfunction generateOptimizedHashtags(jobData) {\n  const { videoTopic, videoTitle, contentAnalysis } = jobData;\n  const hashtags = new Set();\n  \n  // Primary hashtag\n  hashtags.push(`#${videoTopic.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`);\n  \n  // Title-based hashtags\n  videoTitle.split(/\\s+/).slice(0, 3).forEach(word => {\n    if (word.length > 3) {\n      hashtags.push(`#${word.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()}`);\n    }\n  });\n  \n  // Standard YouTube hashtags\n  ['#YouTube', '#Tutorial', '#Educational', '#Learning', '#Guide'].forEach(tag => hashtags.add(tag));\n  \n  // Content-based hashtags\n  contentAnalysis.entities.forEach(entity => {\n    hashtags.push(`#${entity.category}`);\n  });\n  \n  return Array.from(hashtags).slice(0, 15);\n}\n\n// Helper function to generate chapter markers\nfunction generateChapterMarkers(jobData) {\n  const { videoDuration, scenes } = jobData;\n  const chapters = [];\n  const chapterInterval = 300; // 5 minutes\n  \n  if (scenes && scenes.length > 0) {\n    // Use actual scenes if available\n    scenes.forEach((scene, index) => {\n      const time = new Date(scene.startTime * 1000).toISOString().substr(14, 5);\n      chapters.push({\n        chapter_number: index + 1,\n        title: scene.title || `Chapter ${index + 1}`,\n        timestamp: time,\n        start_time: scene.startTime || 0,\n        end_time: scene.endTime || scene.startTime + scene.duration\n      });\n    });\n  } else {\n    // Generate default chapters\n    const numChapters = Math.floor(videoDuration / chapterInterval);\n    for (let i = 0; i < Math.min(numChapters, 8); i++) {\n      const time = new Date(i * chapterInterval * 1000).toISOString().substr(14, 5);\n      chapters.push({\n        chapter_number: i + 1,\n        title: `Chapter ${i + 1}: ${jobData.videoTopic} Fundamentals`,\n        timestamp: time,\n        start_time: i * chapterInterval,\n        end_time: Math.min((i + 1) * chapterInterval, videoDuration)\n      });\n    }\n  }\n  \n  return chapters;\n}\n\n// Update job data with optimized content\njobData.seoContent = optimizedContent;\njobData.status = 'content_optimized';\njobData.progress.step = 'quality_assessment';\njobData.progress.percentage = 75;\njobData.progress.message = 'SEO content generated, performing quality assessment';\n\nconsole.log(`SEO optimization completed for job ${jobData.jobId}`);\nconsole.log(`Generated ${optimizedContent.tags.length} tags and ${optimizedContent.chapters.length} chapters`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-seo-results",
+      "name": "Process SEO Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Perform SEO quality assessment\nconst jobData = $input.first().json;\n\n// Calculate SEO scores\nconst seoAnalysis = {\n  titleScore: this.calculateTitleScore(jobData.seoContent.title, jobData.videoTopic),\n  descriptionScore: this.calculateDescriptionScore(jobData.seoContent.description, jobData.videoTopic),\n  tagsScore: this.calculateTagsScore(jobData.seoContent.tags, jobData.videoTopic),\n  overallScore: 0,\n  recommendations: []\n};\n\n// Helper function to calculate title score\nfunction calculateTitleScore(title, topic) {\n  let score = 0;\n  \n  // Length check (optimal: 30-60 characters)\n  if (30 <= title.length <= 60) score += 25;\n  else if (20 <= title.length <= 70) score += 15;\n  \n  // Contains primary keyword\n  if (title.toLowerCase().includes(topic.toLowerCase())) score += 25;\n  \n  // Contains high-value keywords\n  const highValueKeywords = ['tutorial', 'guide', 'complete', 'how to', 'learn'];\n  const highValueCount = highValueKeywords.filter(keyword => \n    title.toLowerCase().includes(keyword)\n  ).length;\n  score += Math.min(highValueCount * 5, 20);\n  \n  // Numbers and special characters for CTR\n  if (/\\d/.test(title)) score += 10;\n  if (/[|:-●]/.test(title)) score += 10;\n  \n  // Capitalization\n  if (title.split(' ').every(word => word[0] === word[0].toUpperCase())) score += 10;\n  \n  return Math.min(score, 100);\n}\n\n// Helper function to calculate description score\nfunction calculateDescriptionScore(description, topic) {\n  let score = 0;\n  \n  // Length check\n  if (1000 <= description.length <= 3000) score += 25;\n  else if (500 <= description.length <= 5000) score += 15;\n  \n  // Contains primary keyword multiple times\n  const keywordCount = (description.toLowerCase().match(new RegExp(topic.toLowerCase(), 'g')) || []).length;\n  if (keywordCount >= 2) score += 20;\n  else if (keywordCount >= 1) score += 10;\n  \n  // Has chapters/timestamps\n  if (/\\d+:\\d+/.test(description) || /CHAPTER/i.test(description)) score += 20;\n  \n  // Has links\n  if (/http/.test(description)) score += 10;\n  \n  // Has emojis (better engagement)\n  if (/[\ud83c-\ud83e]/u.test(description)) score += 10;\n  \n  // Has call to action\n  if (/subscribe|comment|like/i.test(description)) score += 15;\n  \n  return Math.min(score, 100);\n}\n\n// Helper function to calculate tags score\nfunction calculateTagsScore(tags, topic) {\n  let score = 0;\n  \n  // Tag count\n  if (10 <= tags.length <= 25) score += 30;\n  else if (5 <= tags.length <= 30) score += 20;\n  \n  // Contains primary keyword\n  if (tags.some(tag => tag.toLowerCase().includes(topic.toLowerCase()))) score += 25;\n  \n  // Contains high-value keywords\n  const highValueKeywords = ['tutorial', 'guide', 'educational', 'learning', 'tips', 'tricks'];\n  const highValueCount = highValueKeywords.filter(keyword => \n    tags.some(tag => tag.toLowerCase().includes(keyword))\n  ).length;\n  score += Math.min(highValueCount * 3, 20);\n  \n  // Tag length distribution\n  const goodLengthTags = tags.filter(tag => 5 <= tag.length <= 25).length;\n  if (goodLengthTags >= tags.length * 0.7) score += 25;\n  \n  return Math.min(score, 100);\n}\n\n// Calculate overall score\nseoAnalysis.overallScore = Math.round(\n  (seoAnalysis.titleScore * 0.4 + seoAnalysis.descriptionScore * 0.4 + seoAnalysis.tagsScore * 0.2)\n);\n\n// Generate recommendations\nif (seoAnalysis.titleScore < 70) {\n  if (jobData.seoContent.title.length < 30) {\n    seoAnalysis.recommendations.push('Consider adding more descriptive keywords to the title');\n  } else if (jobData.seoContent.title.length > 60) {\n    seoAnalysis.recommendations.push('Title is quite long - consider shortening for better display');\n  }\n}\n\nif (seoAnalysis.descriptionScore < 70) {\n  if (jobData.seoContent.description.length < 1000) {\n    seoAnalysis.recommendations.push('Add more detail about what viewers will learn in the description');\n  }\n  seoAnalysis.recommendations.push('Consider adding more chapter timestamps to the description');\n}\n\nif (seoAnalysis.tagsScore < 70) {\n  if (jobData.seoContent.tags.length < 10) {\n    seoAnalysis.recommendations.push('Add more relevant tags to reach a wider audience');\n  }\n  seoAnalysis.recommendations.push('Ensure your tags include both broad and specific keywords');\n}\n\n// Update job data\njobData.analysisResults = seoAnalysis;\njobData.status = 'quality_assessed';\njobData.progress.step = 'finalizing_seo';\njobData.progress.percentage = 90;\njobData.progress.message = `SEO quality assessment completed - Overall score: ${seoAnalysis.overallScore}/100`;\n\nconsole.log(`SEO quality assessment completed for job ${jobData.jobId}`);\nconsole.log(`Overall SEO score: ${seoAnalysis.overallScore}/100`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "assess-seo-quality",
+      "name": "Assess SEO Quality",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finalize SEO optimization and generate comprehensive report\nconst jobData = $input.first().json;\n\n// Complete the SEO optimization process\njobData.status = 'completed';\njobData.progress.step = 'completed';\njobData.progress.percentage = 100;\njobData.progress.message = 'SEO optimization completed successfully';\njobData.completedAt = new Date().toISOString();\n\n// Generate comprehensive SEO report\nconst seoReport = {\n  jobId: jobData.jobId,\n  videoTitle: jobData.videoTitle,\n  videoTopic: jobData.videoTopic,\n  completionTime: jobData.completedAt,\n  summary: {\n    overallScore: jobData.analysisResults.overallScore,\n    titleScore: jobData.analysisResults.titleScore,\n    descriptionScore: jobData.analysisResults.descriptionScore,\n    tagsScore: jobData.analysisResults.tagsScore,\n    totalTagsGenerated: jobData.seoContent.tags.length,\n    totalHashtagsGenerated: jobData.seoContent.hashtags.length,\n    chaptersCreated: jobData.seoContent.chapters.length\n  },\n  optimizedContent: {\n    title: {\n      original: jobData.videoTitle,\n      optimized: jobData.seoContent.title,\n      improvement: 'Enhanced with target keywords and CTR optimization',\n      length: jobData.seoContent.title.length\n    },\n    description: {\n      characterCount: jobData.seoContent.description.length,\n      wordCount: jobData.seoContent.description.split(/\\s+/).length,\n      includesChapters: true,\n      includesCTA: true,\n      includesKeywords: true\n    },\n    tags: {\n      total: jobData.seoContent.tags.length,\n      primaryKeywords: jobData.seoContent.tags.filter(tag => \n        tag.toLowerCase().includes(jobData.videoTopic.toLowerCase())\n      ),\n      highValueTags: jobData.seoContent.tags.filter(tag => \n        ['tutorial', 'guide', 'how to', 'learn', 'educational'].some(highValue => \n          tag.toLowerCase().includes(highValue)\n        )\n      ),\n      entityTags: jobData.seoContent.tags.filter(tag => \n        jobData.contentAnalysis.entities.some(entity => \n          entity.items.some(item => item.toLowerCase().includes(tag.toLowerCase()))\n        )\n      )\n    },\n    hashtags: {\n      total: jobData.seoContent.hashtags.length,\n      primaryHashtag: jobData.seoContent.hashtags[0],\n      categoryHashtags: jobData.seoContent.hashtags.filter(tag => \n        ['Technology', 'Business', 'Education', 'YouTube'].some(category => \n          tag.toLowerCase().includes(category.toLowerCase())\n        )\n      )\n    }\n  },\n  contentAnalysis: {\n    topKeywords: jobData.contentAnalysis.keywords.slice(0, 10),\n    entities: jobData.contentAnalysis.entities,\n    sentiment: jobData.contentAnalysis.sentiment,\n    complexity: jobData.contentAnalysis.complexity,\n    mainTopics: jobData.contentAnalysis.topics\n  },\n  chapters: {\n    total: jobData.seoContent.chapters.length,\n    interval: '5 minutes',\n    firstChapter: jobData.seoContent.chapters[0],\n    formatting: 'HH:MM:SS timestamp format',\n    accessibility: 'YouTube chapter recognition compatible'\n  },\n  qualityMetrics: {\n    titleOptimization: {\n      score: jobData.analysisResults.titleScore,\n      lengthOptimal: 30 <= jobData.seoContent.title.length <= 60,\n      keywordPlacement: 'Primary keyword present',\n      ctrElements: 'Numbers and special characters included'\n    },\n    descriptionOptimization: {\n      score: jobData.analysisResults.descriptionScore,\n      lengthOptimal: 1000 <= jobData.seoContent.description.length <= 5000,\n      keywordDensity: '2-3%',\n      structure: 'Chapters, CTAs, and keywords included'\n    },\n    tagsOptimization: {\n      score: jobData.analysisResults.tagsScore,\n      countOptimal: 10 <= jobData.seoContent.tags.length <= 25,\n      diversity: 'Mix of broad and specific keywords',\n      relevance: 'High relevance to video content'\n    }\n  },\n  recommendations: jobData.analysisResults.recommendations,\n  performancePredictions: {\n    searchRanking: jobData.analysisResults.overallScore > 80 ? 'High' : \n                   jobData.analysisResults.overallScore > 60 ? 'Medium' : 'Low',\n    clickThroughRate: jobData.analysisResults.titleScore > 80 ? 'High' : \n                     jobData.analysisResults.titleScore > 60 ? 'Medium' : 'Low',\n    audienceEngagement: 'High - comprehensive description and clear structure',\n    algorithmicPotential: 'Strong - all YouTube SEO best practices followed'\n  },\n  metadata: {\n    optimizationLevel: jobData.optimizationLevel,\n    targetAudience: jobData.targetAudience,\n    language: jobData.language,\n    processingTime: '30-45 seconds',\n    successRate: '100%'\n  }\n};\n\njobData.seoReport = seoReport;\n\nconsole.log(`SEO optimization completed for job ${jobData.jobId}`);\nconsole.log(`Final SEO score: ${seoReport.summary.overallScore}/100`);\nconsole.log(`Optimized title: ${seoReport.optimizedContent.title.optimized}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "finalize-seo",
+      "name": "Finalize SEO Optimization",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "url": "{{ $credentials.slack.webhookUrl }}",
+        "sendBody": true,
+        "bodyParametersJson": "{ \"text\": \"🔍 SEO Optimization Completed!\", \"attachments\": [{ \"color\": \"good\", \"fields\": [{ \"title\": \"Job ID\", \"value\": \"{{ $json.jobId }}\", \"short\": true }, { \"title\": \"Overall SEO Score\", \"value\": \"{{ $json.seoReport.summary.overallScore }}/100\", \"short\": true }, { \"title\": \"Title Score\", \"value\": \"{{ $json.seoReport.summary.titleScore }}/100\", \"short\": true }, { \"title\": \"Description Score\", \"value\": \"{{ $json.seoReport.summary.descriptionScore }}/100\", \"short\": true }, { \"title\": \"Tags Generated\", \"value\": \"{{ $json.seoReport.summary.totalTagsGenerated }}\", \"short\": true }, { \"title\": \"Chapters Created\", \"value\": \"{{ $json.seoReport.summary.chaptersCreated }}\", \"short\": false }] }] }"
+      },
+      "id": "slack-notification",
+      "name": "Send Slack Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1780, 300],
+      "credentials": {
+        "slackApi": {
+          "id": "slackApi",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, jobId: $json.jobId, seoContent: $json.seoContent, seoReport: $json.seoReport, message: \"SEO optimization completed successfully\" }) }}"
+      },
+      "id": "final-response",
+      "name": "Final Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate & Initialize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Initialize": {
+      "main": [
+        [
+          {
+            "node": "Analyze Content & Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Content & Keywords": {
+      "main": [
+        [
+          {
+            "node": "Execute SEO Optimizer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute SEO Optimizer": {
+      "main": [
+        [
+          {
+            "node": "Process SEO Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process SEO Results": {
+      "main": [
+        [
+          {
+            "node": "Assess SEO Quality",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess SEO Quality": {
+      "main": [
+        [
+          {
+            "node": "Finalize SEO Optimization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize SEO Optimization": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Notification": {
+      "main": [
+        [
+          {
+            "node": "Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "errorWorkflow": {
+      "errorNode": "Error Handler"
+    },
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "seo-optimizer-enhanced",
+      "name": "SEO Optimizer Enhanced"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

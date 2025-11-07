@@ -1,0 +1,31 @@
+{
+  "profile_id": "professional_narrator",
+  "name": "Professional Narrator",
+  "description": "Clear, authoritative voice perfect for educational and business content",
+  "language": "en",
+  "gender": "neutral",
+  "age_group": "adult",
+  "sample_audio_path": "",
+  "model_path": "",
+  "created_at": "2025-11-06T00:00:00Z",
+  "is_active": true,
+  "voice_characteristics": {
+    "pace": "medium",
+    "tone": "professional",
+    "emphasis": "moderate",
+    "clarity": "high",
+    "energy": "calm",
+    "pitch_range": "medium"
+  },
+  "recommended_use_cases": [
+    "Educational content",
+    "Business presentations",
+    "Documentary narration",
+    "Technical tutorials"
+  ],
+  "settings": {
+    "default_speech_rate": 1.0,
+    "default_pitch_adjustment": 0.0,
+    "supported_emotions": ["neutral", "confident", "engaging", "serious"]
+  }
+}

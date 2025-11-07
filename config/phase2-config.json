@@ -1,0 +1,107 @@
+{
+  "pexels": {
+    "base_url": "https://api.pexels.com/v1",
+    "timeout": 30,
+    "retry_attempts": 3,
+    "retry_delay": 5,
+    "rate_limit": {
+      "requests_per_hour": 200,
+      "requests_per_second": 1
+    }
+  },
+  "unsplash": {
+    "base_url": "https://api.unsplash.com",
+    "timeout": 30,
+    "retry_attempts": 3,
+    "retry_delay": 5,
+    "rate_limit": {
+      "requests_per_hour": 50,
+      "requests_per_second": 1
+    }
+  },
+  "epidemic_sound": {
+    "base_url": "https://apiv2.epidemicsound.com",
+    "timeout": 30,
+    "retry_attempts": 3,
+    "retry_delay": 10,
+    "default_duration": 30,
+    "fade_duration": 2
+  },
+  "dalle": {
+    "model": "dall-e-3",
+    "size": "1792x1024",
+    "quality": "standard",
+    "style": "vivid",
+    "max_tokens": 4000,
+    "timeout": 120,
+    "retry_attempts": 3,
+    "retry_delay": 10
+  },
+  "canva": {
+    "base_url": "https://api.canva.com/v1",
+    "timeout": 30,
+    "retry_attempts": 3,
+    "retry_delay": 5
+  },
+  "audio_processing": {
+    "target_lufs": -16,
+    "max_peak_db": -1.0,
+    "compression_ratio": 4,
+    "threshold_db": -24,
+    "sample_rate": 44100,
+    "channels": 2
+  },
+  "video_graphics": {
+    "resolution": {
+      "width": 1920,
+      "height": 1080
+    },
+    "frame_rate": 30,
+    "text_overlay": {
+      "font_size": {
+        "title": 72,
+        "subtitle": 48,
+        "body": 36
+      },
+      "position": {
+        "title": {
+          "x": "w/2",
+          "y": "h/3"
+        },
+        "subtitle": {
+          "x": "w/2",
+          "y": "h/2"
+        },
+        "body": {
+          "x": "w/2",
+          "y": "2*h/3"
+        }
+      }
+    }
+  },
+  "seo_optimization": {
+    "title_length": {
+      "min": 30,
+      "max": 60
+    },
+    "description_length": {
+      "min": 1000,
+      "max": 5000
+    },
+    "max_tags": 25,
+    "hashtag_count": 15,
+    "chapter_interval": 300
+  },
+  "error_handling": {
+    "circuit_breaker": {
+      "failure_threshold": 5,
+      "recovery_timeout": 60,
+      "half_open_max_calls": 3
+    },
+    "retry": {
+      "max_attempts": 3,
+      "backoff_factor": 2,
+      "initial_delay": 1
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "primary": {
+    "brand": "#FF0000",
+    "accent": "#FF6B6B",
+    "text": "#FFFFFF",
+    "background": "#000000"
+  },
+  "secondary": {
+    "highlight": "#FFFF00",
+    "overlay": "rgba(0, 0, 0, 0.7)",
+    "shadow": "rgba(0, 0, 0, 0.5)"
+  },
+  "text": {
+    "primary": "#FFFFFF",
+    "secondary": "#CCCCCC",
+    "accent": "#FF6B6B",
+    "shadow": "#000000"
+  },
+  "progress": {
+    "bar": "#00FF00",
+    "background": "#333333",
+    "border": "#FFFFFF"
+  },
+  "lower_thirds": {
+    "background": "rgba(0, 0, 0, 0.8)",
+    "border": "#FF0000",
+    "text": "#FFFFFF",
+    "accent": "#FF6B6B"
+  }
+}

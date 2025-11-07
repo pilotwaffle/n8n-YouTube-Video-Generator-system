@@ -1,0 +1,345 @@
+{
+  "name": "YouTube Video Generator - Main Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "youtube-video-generator",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "youtube-video-generator"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate incoming webhook request\nconst requestBody = $input.first().json;\n\n// Required fields validation\nif (!requestBody.topic) {\n  throw new Error('Topic is required in request body');\n}\n\n// Extract and sanitize input\nconst topic = requestBody.topic.trim();\nconst videoTitle = requestBody.videoTitle || `Understanding ${topic}`;\nconst targetDuration = requestBody.targetDuration || 1380; // 23 minutes in seconds\nconst targetWords = requestBody.targetWords || 3450;\nconst voiceId = requestBody.voiceId || '21m00Tcm4TlvDq8ikWAM'; // Default Adam voice\n\n// Create initial job data structure\nconst jobData = {\n  jobId: `job_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,\n  topic: topic,\n  videoTitle: videoTitle,\n  targetDuration: targetDuration,\n  targetWords: targetWords,\n  voiceId: voiceId,\n  status: 'initialized',\n  createdAt: new Date().toISOString(),\n  progress: {\n    step: 'script_generation',\n    percentage: 0,\n    message: 'Starting video generation process'\n  },\n  config: {\n    model: 'claude-3-5-sonnet-20241022',\n    temperature: 0.7,\n    maxTokens: 4000,\n    ffmpegSettings: {\n      videoCodec: 'libx264',\n      audioCodec: 'aac',\n      videoQuality: 23,\n      audioBitrate: '128k'\n    }\n  }\n};\n\n// Log initialization\nconsole.log(`Initialized job ${jobData.jobId} for topic: ${topic}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "validate-input",
+      "name": "Validate & Initialize Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "{{ $credentials.youtubeVideoGenerator.workflowIds.scriptGeneration }}",
+        "data": "={{ JSON.stringify($json) }}"
+      },
+      "id": "script-generation-subflow",
+      "name": "Script Generation Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "credentials": {
+        "youtubeVideoGenerator": {
+          "id": "youtubeVideoGenerator",
+          "name": "YouTube Video Generator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process script generation results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`Script generation failed: ${jobData.errorMessage}`);\n}\n\nif (!jobData.generatedScript) {\n  throw new Error('No script generated');\n}\n\n// Validate script content\nconst script = jobData.generatedScript;\nconst wordCount = script.split(/\\s+/).length;\n\n// Check if script meets requirements\nif (wordCount < jobData.targetWords * 0.8) {\n  console.warn(`Script word count (${wordCount}) is below target (${jobData.targetWords})`);\n}\n\n// Update job progress\njobData.status = 'script_generated';\njobData.progress.step = 'voice_synthesis';\njobData.progress.percentage = 20;\njobData.progress.message = `Script generated successfully (${wordCount} words)`;\njobData.scriptStats = {\n  wordCount: wordCount,\n  estimatedDuration: Math.ceil(wordCount / 150 * 60), // Assuming 150 words per minute\n  characterCount: script.length\n};\n\nconsole.log(`Script generation completed for job ${jobData.jobId}: ${wordCount} words`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-script-results",
+      "name": "Process Script Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.elevenlabs.io/v1/text-to-speech/{{ $json.voiceId }}",
+        "sendBody": true,
+        "bodyParametersJson": "{ \"text\": \"{{ $json.generatedScript }}\", \"model_id\": \"eleven_multilingual_v2\", \"voice_settings\": { \"stability\": 0.75, \"similarity_boost\": 0.75 } }",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "elevenlabs-tts",
+      "name": "Generate Voice Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1120,
+        300
+      ],
+      "credentials": {
+        "elevenLabsApi": {
+          "id": "elevenLabsApi",
+          "name": "ElevenLabs API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process audio generation results\nconst jobData = $input.first().json;\nconst audioData = $input.first().binary.data;\n\nif (!audioData) {\n  throw new Error('No audio data received from ElevenLabs');\n}\n\n// Generate audio file path\nconst audioFileName = `${jobData.jobId}_audio.mp3`;\nconst audioPath = `/tmp/audio/${audioFileName}`;\n\n// Update job progress\njobData.status = 'audio_generated';\njobData.progress.step = 'video_assembly';\njobData.progress.percentage = 50;\njobData.progress.message = 'Voice synthesis completed';\njobData.audioFile = {\n  fileName: audioFileName,\n  path: audioPath,\n  data: audioData,\n  duration: jobData.scriptStats.estimatedDuration\n};\n\nconsole.log(`Audio generation completed for job ${jobData.jobId}`);\n\n// Add binary data for next step\nreturn [{\n  json: jobData,\n  binary: {\n    audio: {\n      data: audioData,\n      mimeType: 'audio/mpeg',\n      fileName: audioFileName\n    }\n  }\n}];"
+      },
+      "id": "process-audio-results",
+      "name": "Process Audio Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "ffmpeg -loop 1 -framerate 1/5 -i \"./temp/assets/background.jpg\" -i \"{{ $json.audioFile.path }}\" -c:v libx264 -preset medium -tune stillimage -c:a aac -b:a 128k -shortest -vf \"scale=1920:1080,format=yuv420p\" -t {{ $json.audioFile.duration }} \"./temp/video/{{ $json.jobId }}_final.mp4\"",
+        "failOnStdErr": true
+      },
+      "id": "ffmpeg-video-assembly",
+      "name": "Assemble Video with FFmpeg",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process video assembly results\nconst jobData = $input.first().json;\n\n// Check if video was created successfully\nconst videoPath = `./temp/video/${jobData.jobId}_final.mp4`;\n\n// Update job progress\njobData.status = 'video_assembled';\njobData.progress.step = 'youtube_upload';\njobData.progress.percentage = 80;\njobData.progress.message = 'Video assembly completed';\njobData.videoFile = {\n  path: videoPath,\n  fileName: `${jobData.jobId}_final.mp4`\n};\n\n// Generate metadata for YouTube\njobData.youtubeMetadata = {\n  title: jobData.videoTitle,\n  description: `A comprehensive exploration of ${jobData.topic}. This video covers key concepts, practical applications, and expert insights to help you understand ${jobData.topic} in depth.\\n\\n#YouTube #${jobData.topic.replace(/\\s+/g, '')} #Educational`,\n  tags: jobData.topic.split(' ').concat(['educational', 'tutorial', 'learning', 'guide']),\n  category: '28', // Science & Technology\n  privacyStatus: 'private',\n  language: 'en'\n};\n\nconsole.log(`Video assembly completed for job ${jobData.jobId}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-video-results",
+      "name": "Process Video Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "{{ $credentials.youtubeVideoGenerator.workflowIds.videoPublishing }}",
+        "data": "={{ JSON.stringify($json) }}"
+      },
+      "id": "video-publishing-subflow",
+      "name": "Video Publishing Subflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        300
+      ],
+      "credentials": {
+        "youtubeVideoGenerator": {
+          "id": "youtubeVideoGenerator",
+          "name": "YouTube Video Generator"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process YouTube upload results\nconst jobData = $input.first().json;\n\nif (jobData.status === 'error') {\n  throw new Error(`YouTube upload failed: ${jobData.errorMessage}`);\n}\n\n// Final job update\njobData.status = 'completed';\njobData.progress.step = 'completed';\njobData.progress.percentage = 100;\njobData.progress.message = 'Video generation and upload completed successfully';\njobData.completedAt = new Date().toISOString();\njobData.results = {\n  videoId: jobData.youtubeVideoId,\n  videoUrl: `https://www.youtube.com/watch?v=${jobData.youtubeVideoId}`,\n  processingTime: Date.now() - new Date(jobData.createdAt).getTime()\n};\n\nconsole.log(`Job ${jobData.jobId} completed successfully`);\nconsole.log(`YouTube URL: ${jobData.results.videoUrl}`);\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-publishing-results",
+      "name": "Process Publishing Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "{{ $credentials.slack.webhookUrl }}",
+        "sendBody": true,
+        "bodyParametersJson": "{ \"text\": \"🎉 YouTube Video Generation Completed!\", \"attachments\": [{ \"color\": \"good\", \"fields\": [{ \"title\": \"Video Title\", \"value\": \"{{ $json.videoTitle }}\", \"short\": true }, { \"title\": \"Topic\", \"value\": \"{{ $json.topic }}\", \"short\": true }, { \"title\": \"Processing Time\", \"value\": \"{{ $json.results.processingTime / 1000 / 60 }} minutes\", \"short\": true }, { \"title\": \"Video URL\", \"value\": \"{{ $json.results.videoUrl }}\", \"short\": false }] }] }"
+      },
+      "id": "slack-notification",
+      "name": "Send Slack Notification",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        2440,
+        300
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "slackApi",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, jobId: $json.jobId, videoUrl: $json.results.videoUrl, message: \"Video generation completed successfully\" }) }}"
+      },
+      "id": "final-response",
+      "name": "Final Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate & Initialize Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Initialize Job": {
+      "main": [
+        [
+          {
+            "node": "Script Generation Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Script Generation Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Script Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Script Results": {
+      "main": [
+        [
+          {
+            "node": "Generate Voice Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Voice Audio": {
+      "main": [
+        [
+          {
+            "node": "Process Audio Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Audio Results": {
+      "main": [
+        [
+          {
+            "node": "Assemble Video with FFmpeg",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Video with FFmpeg": {
+      "main": [
+        [
+          {
+            "node": "Process Video Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Video Results": {
+      "main": [
+        [
+          {
+            "node": "Video Publishing Subflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Publishing Subflow": {
+      "main": [
+        [
+          {
+            "node": "Process Publishing Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Publishing Results": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Slack Notification": {
+      "main": [
+        [
+          {
+            "node": "Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "errorWorkflow": {
+      "errorNode": "Error Handler"
+    },
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "youtube-generator",
+      "name": "YouTube Generator"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

@@ -1,0 +1,240 @@
+{
+  "name": "YouTube Voice Cloning Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "voice-clone",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Voice Clone Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Validate voice cloning request\nconst { text, profileId, outputFormat, speechRate, pitchAdjustment, emotion } = $input.first().json;\n\n// Required validation\nif (!text || !profileId) {\n  throw new Error('Text and profileId are required');\n}\n\n// Validate text length\nif (text.length > 5000) {\n  throw new Error('Text too long (max 5000 characters)');\n}\n\n// Validate output format\nconst validFormats = ['mp3', 'wav', 'flac'];\nif (outputFormat && !validFormats.includes(outputFormat)) {\n  throw new Error('Invalid output format. Use: mp3, wav, flac');\n}\n\n// Validate speech rate\nif (speechRate && (speechRate < 0.5 || speechRate > 2.0)) {\n  throw new Error('Speech rate must be between 0.5 and 2.0');\n}\n\n// Validate pitch adjustment\nif (pitchAdjustment && (pitchAdjustment < -12 || pitchAdjustment > 12)) {\n  throw new Error('Pitch adjustment must be between -12 and 12 semitones');\n}\n\n// Validate emotion\nconst validEmotions = ['neutral', 'happy', 'sad', 'angry', 'excited', 'calm', 'professional', 'energetic'];\nif (emotion && !validEmotions.includes(emotion)) {\n  throw new Error('Invalid emotion');\n}\n\nreturn {\n  text,\n  profileId,\n  outputFormat: outputFormat || 'mp3',\n  speechRate: speechRate || 1.0,\n  pitchAdjustment: pitchAdjustment || 0.0,\n  emotion: emotion || 'neutral',\n  requestId: `vc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`\n};"
+      },
+      "id": "validate-request",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Get voice profile from database\nconst { profileId } = items[0].json;\n\n// Mock database lookup - in real implementation, this would query your database\nconst profiles = {\n  'professional_narrator': {\n    name: 'Professional Narrator',\n    language: 'en',\n    gender: 'neutral',\n    characteristics: {\n      pace: 'medium',\n      tone: 'professional',\n      clarity: 'high'\n    }\n  },\n  'energetic_host': {\n    name: 'Energetic Host',\n    language: 'en',\n    gender: 'neutral',\n    characteristics: {\n      pace: 'fast',\n      tone: 'enthusiastic',\n      energy: 'high'\n    }\n  },\n  'calm_meditation': {\n    name: 'Calm Meditation Guide',\n    language: 'en',\n    gender: 'neutral',\n    characteristics: {\n      pace: 'slow',\n      tone: 'soothing',\n      energy: 'low'\n    }\n  }\n};\n\nconst profile = profiles[profileId];\n\nif (!profile) {\n  throw new Error(`Voice profile ${profileId} not found`);\n}\n\nreturn [{\n  json: {\n    ...items[0].json,\n    profile\n  }\n}];"
+      },
+      "id": "get-voice-profile",
+      "name": "Get Voice Profile",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Preprocess text for voice cloning\nconst { text, profile, emotion } = items[0].json;\n\n// Clean and normalize text\nlet processedText = text.trim();\n\n// Remove HTML tags if present\nprocessedText = processedText.replace(/<[^>]*>/g, '');\n\n// Normalize spacing\nprocessedText = processedText.replace(/\\s+/g, ' ');\n\n// Add emotion markers if supported\nconst emotionMarkers = {\n  'happy': '😊',\n  'sad': '😢',\n  'angry': '😠',\n  'excited': '🎉',\n  'calm': '😌',\n  'professional': '💼',\n  'energetic': '⚡',\n  'neutral': ''\n};\n\nconst marker = emotionMarkers[emotion] || '';\nif (marker) {\n  processedText = `${marker} ${processedText}`;\n}\n\n// Language-specific preprocessing\nif (profile.language === 'es') {\n  processedText = processedText.replace(/ñ/g, 'gn');\n} else if (profile.language === 'fr') {\n  processedText = processedText.replace(/ç/g, 'c');\n}\n\n// Add pronunciation hints for difficult words\nconst pronunciationHints = {\n  'YouTube': 'You-Tube',\n  'n8n': 'N-Eight-N',\n  'API': 'A-P-I',\n  'GitHub': 'Git-Hub',\n  'AI': 'A-I'\n};\n\nObject.keys(pronunciationHints).forEach(word => {\n  const regex = new RegExp(`\\\\b${word}\\\\b`, 'gi');\n  processedText = processedText.replace(regex, pronunciationHints[word]);\n});\n\nreturn [{\n  json: {\n    ...items[0].json,\n    processedText,\n    originalTextLength: text.length,\n    processedTextLength: processedText.length\n  }\n}];"
+      },
+      "id": "preprocess-text",
+      "name": "Preprocess Text",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{$credentials.elevenLabsApi.url}}/text-to-speech/{{$node[\"Get Voice Profile\"].json[\"profileId\"]}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "xi-api-key",
+              "value": "={{$credentials.elevenLabsApi.apiKey}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "text",
+              "value": "={{$node[\"Preprocess Text\"].json[\"processedText\"]}}"
+            },
+            {
+              "name": "model_id",
+              "value": "eleven_multilingual_v2"
+            },
+            {
+              "name": "voice_settings",
+              "value": "={{{\n  stability: 0.75,\n  similarity_boost: 0.75,\n  style: 0.5,\n  use_speaker_boost: true,\n  speech_rate: $node[\"Validate Request\"].json[\"speechRate\"],\n  pitch_adjustment: $node[\"Validate Request\"].json[\"pitchAdjustment\"]\n}}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "elevenlabs-tts",
+      "name": "ElevenLabs TTS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Handle TTS response and process audio\nconst response = $input.first().json;\nconst { requestId, outputFormat, profileId } = items[0].json;\n\n// Check if response is audio data\nif (!response) {\n  throw new Error('No audio data received from TTS service');\n}\n\n// Generate output filename\nconst timestamp = new Date().toISOString().replace(/[:.]/g, '-');\nconst filename = `voice_clone_${timestamp}_${profileId}.${outputFormat}`;\n\n// In a real implementation, you would:\n// 1. Save the audio data to file storage (S3, local, etc.)\n// 2. Apply post-processing if needed\n// 3. Generate different output formats\n\nconst audioData = response; // This would be the actual audio data\n\nreturn [{\n  json: {\n    requestId,\n    filename,\n    outputFormat,\n    audioSize: JSON.stringify(audioData).length,\n    processingTime: Date.now() - parseInt(requestId.split('_')[1]),\n    status: 'completed',\n    downloadUrl: `https://your-storage-bucket.s3.amazonaws.com/audio/${filename}`,\n    profileId,\n    textPreview: items[0].json.processedText.substring(0, 100) + '...',\n    metadata: {\n      duration: 'estimated_duration_seconds',\n      sampleRate: 22050,\n      channels: 1,\n      quality: 'high'\n    }\n  }\n}];"
+      },
+      "id": "process-audio",
+      "name": "Process Audio",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "fileId": "={{$node[\"Process Audio\"].json[\"filename\"]}}",
+        "options": {}
+      },
+      "id": "save-to-storage",
+      "name": "Save to Storage",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 2,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log voice cloning metrics\nconst { requestId, profileId, audioSize, processingTime, textPreview } = items[0].json;\n\nconst metrics = {\n  requestId,\n  timestamp: new Date().toISOString(),\n  profileId,\n  audioSize,\n  processingTime,\n  textLength: textPreview.length,\n  status: 'success',\n  service: 'elevenlabs',\n  endpoint: 'text-to-speech'\n};\n\n// Log to monitoring system\nconsole.log('Voice Cloning Metrics:', JSON.stringify(metrics, null, 2));\n\n// Store metrics for analytics\nreturn [{\n  json: {\n    ...items[0].json,\n    metrics\n  }\n}];"
+      },
+      "id": "log-metrics",
+      "name": "Log Metrics",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{{\n  success: true,\n  requestId: items[0].json.requestId,\n  filename: items[0].json.filename,\n  downloadUrl: items[0].json.downloadUrl,\n  metadata: items[0].json.metadata,\n  processingTime: items[0].json.processingTime\n}}}"
+      },
+      "id": "webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Voice Clone Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Get Voice Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Voice Profile": {
+      "main": [
+        [
+          {
+            "node": "Preprocess Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preprocess Text": {
+      "main": [
+        [
+          {
+            "node": "ElevenLabs TTS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ElevenLabs TTS": {
+      "main": [
+        [
+          {
+            "node": "Process Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Audio": {
+      "main": [
+        [
+          {
+            "node": "Save to Storage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Storage": {
+      "main": [
+        [
+          {
+            "node": "Log Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Metrics": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-11-06T00:00:00.000Z",
+      "updatedAt": "2025-11-06T00:00:00.000Z",
+      "id": "youtube-generator",
+      "name": "YouTube Generator"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-11-06T00:00:00.000Z",
+  "versionId": "1"
+}

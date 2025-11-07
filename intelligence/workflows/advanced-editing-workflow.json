@@ -1,0 +1,205 @@
+{
+  "name": "Advanced Video Editing Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "advanced-editing",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Advanced Editing Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Validate and parse advanced editing request\nconst { videoPath, effects, outputFormat, quality, customSettings } = $input.first().json;\n\n// Required validation\nif (!videoPath) {\n  throw new Error('Video path is required');\n}\n\n// Validate effects array\nif (!Array.isArray(effects)) {\n  throw new Error('Effects must be an array');\n}\n\n// Validate each effect\nconst validEffectTypes = ['blur', 'sharpen', 'glitch', 'vignette', 'color_grading', 'motion_blur', 'particle_effect', 'transition'];\nconst invalidEffects = effects.filter(effect => !validEffectTypes.includes(effect.type));\n\nif (invalidEffects.length > 0) {\n  throw new Error(`Invalid effect types: ${invalidEffects.map(e => e.type).join(', ')}`);\n}\n\n// Validate output format\nconst validFormats = ['mp4', 'mov', 'avi', 'mkv', 'gif'];\nif (outputFormat && !validFormats.includes(outputFormat)) {\n  throw new Error(`Invalid output format: ${outputFormat}`);\n}\n\n// Validate quality\nconst validQualities = ['low', 'medium', 'high', 'ultra'];\nif (quality && !validQualities.includes(quality)) {\n  throw new Error(`Invalid quality: ${quality}`);\n}\n\nconst requestId = `edit_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;\n\nreturn {\n  requestId,\n  videoPath,\n  effects,\n  outputFormat: outputFormat || 'mp4',\n  quality: quality || 'high',\n  customSettings: customSettings || {},\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "validate-request",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Analyze video file\nconst { videoPath } = items[0].json;\n\n// Mock video analysis - in real implementation, this would use FFProbe or similar\nconst videoInfo = {\n  duration: 180, // seconds\n  width: 1920,\n  height: 1080,\n  fps: 30,\n  codec: 'h264',\n  bitrate: 5000000,\n  size: 50000000, // bytes\n  format: 'mp4',\n  audioCodec: 'aac',\n  audioBitrate: 128000,\n  audioChannels: 2,\n  audioSampleRate: 44100\n};\n\n// Validate video requirements\nif (videoInfo.width > 3840 || videoInfo.height > 2160) {\n  throw new Error('Video resolution exceeds maximum supported (4K)');\n}\n\nif (videoInfo.duration > 3600) {\n  throw new Error('Video duration exceeds maximum supported (1 hour)');\n}\n\nreturn [{\n  json: {\n    ...items[0].json,\n    videoInfo,\n    estimatedProcessingTime: Math.ceil(videoInfo.duration * 0.1) // Estimate 10% of video duration\n  }\n}];"
+      },
+      "id": "analyze-video",
+      "name": "Analyze Video",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Create editing pipeline\nconst { effects, videoInfo, quality } = items[0].json;\n\n// Create processing pipeline\nconst pipeline = {\n  input: {\n    path: items[0].json.videoPath,\n    info: videoInfo\n  },\n  steps: [],\n  output: {\n    format: items[0].json.outputFormat,\n    quality: quality\n  }\n};\n\n// Add effects to pipeline\neffects.forEach((effect, index) => {\n  const step = {\n    id: `step_${index + 1}`,\n    type: effect.type,\n    name: effect.name || `${effect.type} effect`,\n    parameters: effect.parameters || {},\n    order: index + 1\n  };\n\n  // Add effect-specific processing\n  switch (effect.type) {\n    case 'blur':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"gblur=sigma=${effect.parameters.radius || 5}\"`;\n      break;\n    case 'sharpen':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"unsharp=5:5:${effect.parameters.strength || 1.5}:5:5:${effect.parameters.strength || 1.5}\"`;\n      break;\n    case 'glitch':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"format=rgb24,geq=r='lum(X,Y)':g='lum(X,Y)':b='lum(X,Y)\"`;\n      break;\n    case 'vignette':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"vignette=angle=${effect.parameters.angle || 'PI/4'}\"`;\n      break;\n    case 'color_grading':\n      const lift = effect.parameters.lift || [0, 0, 0];\n      const gamma = effect.parameters.gamma || [1, 1, 1];\n      const gain = effect.parameters.gain || [1, 1, 1];\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"colorchannelmixer=rr=${gain[0]}:gg=${gain[1]}:bb=${gain[2]}\"`;\n      break;\n    case 'motion_blur':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"mblur=radius=${effect.parameters.radius || 5}\"`;\n      break;\n    case 'particle_effect':\n      step.command = `ffmpeg -i ${pipeline.input.path} -i particle_overlay.png -filter_complex \"[0:v][1:v] overlay=10:10\"`;\n      break;\n    case 'transition':\n      step.command = `ffmpeg -i ${pipeline.input.path} -filter:v \"fade=${effect.parameters.direction || 'in'}:st=${effect.parameters.startTime || 0}:d=${effect.parameters.duration || 1}\"`;\n      break;\n  }\n\n  pipeline.steps.push(step);\n});\n\n// Add quality settings\nconst qualitySettings = {\n  low: { crf: 28, preset: 'fast' },\n  medium: { crf: 23, preset: 'medium' },\n  high: { crf: 18, preset: 'slow' },\n  ultra: { crf: 15, preset: 'veryslow' }\n};\n\npipeline.encoding = qualitySettings[quality] || qualitySettings.high;\n\nreturn [{\n  json: {\n    ...items[0].json,\n    pipeline,\n    totalSteps: pipeline.steps.length,\n    estimatedProcessingTime: items[0].json.estimatedProcessingTime * (1 + pipeline.steps.length * 0.2)\n  }\n}];"
+      },
+      "id": "create-pipeline",
+      "name": "Create Editing Pipeline",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Apply visual effects sequentially\nconst { pipeline, videoPath } = items[0].json;\nlet currentPath = videoPath;\nconst processingSteps = [];\n\ntry {\n  for (const step of pipeline.steps) {\n    // Simulate effect processing\n    console.log(`Applying ${step.type} effect...`);\n    \n    // Mock processing time based on effect type\n    const processingTimes = {\n      blur: 5000,\n      sharpen: 3000,\n      glitch: 8000,\n      vignette: 4000,\n      color_grading: 6000,\n      motion_blur: 7000,\n      particle_effect: 10000,\n      transition: 2000\n    };\n    \n    const processingTime = processingTimes[step.type] || 5000;\n    \n    // In real implementation, this would call FFmpeg or video processing library\n    // For now, we simulate the processing\n    await new Promise(resolve => setTimeout(resolve, processingTime));\n    \n    // Generate intermediate file path\n    const stepOutput = `${currentPath.split('.')[0]}_${step.type}.${pipeline.output.format}`;\n    \n    processingSteps.push({\n      stepId: step.id,\n      type: step.type,\n      inputPath: currentPath,\n      outputPath: stepOutput,\n      processingTime,\n      status: 'completed',\n      timestamp: new Date().toISOString()\n    });\n    \n    currentPath = stepOutput;\n  }\n  \n  return [{\n    json: {\n      ...items[0].json,\n      processingSteps,\n      finalPath: currentPath,\n      totalProcessingTime: processingSteps.reduce((sum, step) => sum + step.processingTime, 0)\n    }\n  }];\n  \n} catch (error) {\n  throw new Error(`Effect processing failed: ${error.message}`);\n}"
+      },
+      "id": "apply-effects",
+      "name": "Apply Effects",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Encode final video with specified quality\nconst { finalPath, pipeline, processingSteps } = items[0].json;\n\n// Mock final encoding\nconsole.log(`Encoding final video in ${pipeline.output.quality} quality...`);\n\n// Simulate encoding time based on video info and quality\nconst encodingTimes = {\n  low: 10,\n  medium: 20,\n  high: 35,\n  ultra: 60\n};\n\nconst encodingTime = encodingTimes[pipeline.output.quality] * 1000;\n\n// Simulate encoding\nawait new Promise(resolve => setTimeout(resolve, encodingTime));\n\n// Generate final output path\nconst timestamp = new Date().toISOString().replace(/[:.]/g, '-');\nconst finalOutputPath = `final_output_${timestamp}.${pipeline.output.format}`;\n\n// Add encoding step to processing history\nprocessingSteps.push({\n  stepId: 'final_encoding',\n  type: 'encoding',\n  inputPath: finalPath,\n  outputPath: finalOutputPath,\n  processingTime: encodingTime,\n  status: 'completed',\n  timestamp: new Date().toISOString(),\n  quality: pipeline.output.quality,\n  format: pipeline.output.format\n});\n\nreturn [{\n  json: {\n    ...items[0].json,\n    finalOutputPath,\n    processingSteps,\n    totalProcessingTime: items[0].json.totalProcessingTime + encodingTime,\n    encodingQuality: pipeline.output.quality,\n    outputFormat: pipeline.output.format\n  }\n}];"
+      },
+      "id": "final-encoding",
+      "name": "Final Encoding",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+"position": [1340, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Generate video preview/thumbnail\nconst { finalOutputPath } = items[0].json;\n\n// Mock thumbnail generation\nconst thumbnailPath = finalOutputPath.replace(/\\.[^/.]+$/, '_thumbnail.jpg');\n\n// In real implementation, this would:\n// 1. Extract frame from video\n// 2. Apply text overlay with video info\n// 3. Save thumbnail\n\nconsole.log(`Generating thumbnail: ${thumbnailPath}`);\n\n// Generate preview information\nconst previewInfo = {\n  thumbnailUrl: `https://your-cdn.com/thumbnails/${thumbnailPath}`,\n  previewUrl: `https://your-cdn.com/previews/${finalOutputPath}`,\n  duration: 180, // Mock duration\n  fileSize: 45000000, // Mock file size\n  resolution: '1920x1080',\n  format: items[0].json.outputFormat\n};\n\nreturn [{\n  json: {\n    ...items[0].json,\n    thumbnailPath,\n    previewInfo\n  }\n}];"
+      },
+      "id": "generate-preview",
+      "name": "Generate Preview",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1560, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log editing metrics and performance data\nconst { requestId, pipeline, processingSteps, totalProcessingTime, previewInfo } = items[0].json;\n\nconst metrics = {\n  requestId,\n  timestamp: new Date().toISOString(),\n  performance: {\n    totalProcessingTime,\n    totalSteps: processingSteps.length,\n    averageStepTime: totalProcessingTime / processingSteps.length,\n    effectsApplied: pipeline.steps.map(s => s.type)\n  },\n  output: {\n    format: pipeline.output.format,\n    quality: pipeline.output.quality,\n    fileSize: previewInfo.fileSize,\n    resolution: previewInfo.resolution\n  },\n  errors: processingSteps.filter(step => step.status !== 'completed'),\n  success: processingSteps.every(step => step.status === 'completed')\n};\n\n// Log to monitoring system\nconsole.log('Advanced Editing Metrics:', JSON.stringify(metrics, null, 2));\n\n// Store metrics for analytics\nreturn [{\n  json: {\n    ...items[0].json,\n    metrics\n  }\n}];"
+      },
+      "id": "log-metrics",
+      "name": "Log Metrics",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{{\n  success: items[0].json.metrics.success,\n  requestId: items[0].json.requestId,\n  outputPath: items[0].json.finalOutputPath,\n  thumbnailUrl: items[0].json.previewInfo.thumbnailUrl,\n  previewUrl: items[0].json.previewInfo.previewUrl,\n  processingTime: items[0].json.totalProcessingTime,\n  effectsApplied: items[0].json.metrics.performance.effectsApplied,\n  outputFormat: items[0].json.previewInfo.format,\n  fileSize: items[0].json.previewInfo.fileSize,\n  resolution: items[0].json.previewInfo.resolution,\n  processingSteps: items[0].json.processingSteps.map(step => ({\n    type: step.type,\n    status: step.status,\n    processingTime: step.processingTime\n  }))\n}}}"
+      },
+      "id": "webhook-response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "Advanced Editing Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "Analyze Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Video": {
+      "main": [
+        [
+          {
+            "node": "Create Editing Pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Editing Pipeline": {
+      "main": [
+        [
+          {
+            "node": "Apply Effects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Effects": {
+      "main": [
+        [
+          {
+            "node": "Final Encoding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Encoding": {
+      "main": [
+        [
+          {
+            "node": "Generate Preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Preview": {
+      "main": [
+        [
+          {
+            "node": "Log Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Metrics": {
+      "main": [
+        [
+          {
+            "node": "Webhook Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2025-11-06T00:00:00.000Z",
+      "updatedAt": "2025-11-06T00:00:00.000Z",
+      "id": "youtube-generator",
+      "name": "YouTube Generator"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-11-06T00:00:00.000Z",
+  "versionId": "1"
+}

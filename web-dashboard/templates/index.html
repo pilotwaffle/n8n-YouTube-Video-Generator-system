@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Video Generator Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <div class="logo-section">
+                    <i class="fab fa-youtube"></i>
+                    <h1>YouTube Video Generator</h1>
+                </div>
+                <div class="header-actions">
+                    <div class="connection-status" id="connectionStatus">
+                        <i class="fas fa-circle"></i>
+                        <span>Connected</span>
+                    </div>
+                    <button class="btn btn-primary" id="refreshBtn">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <!-- System Status Cards -->
+            <section class="status-cards">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>System Status</h3>
+                        <i class="fas fa-server"></i>
+                    </div>
+                    <div class="card-content">
+                        <div class="status-indicator" id="systemStatus">
+                            <i class="fas fa-circle status-running"></i>
+                            <span>Running</span>
+                        </div>
+                        <div class="status-details">
+                            <div class="detail-item">
+                                <span>Queue:</span>
+                                <span id="queueStatus">0 topics</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>Workers:</span>
+                                <span id="workersStatus">0/5 active</span>
+                            </div>
+                            <div class="detail-item">
+                                <span>Uptime:</span>
+                                <span id="uptimeStatus">0h 0m</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Today's Progress</h3>
+                        <i class="fas fa-chart-line"></i>
+                    </div>
+                    <div class="card-content">
+                        <div class="progress-stats">
+                            <div class="stat-item">
+                                <span class="stat-value" id="completedToday">0</span>
+                                <span class="stat-label">Completed</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-value" id="processingToday">0</span>
+                                <span class="stat-label">Processing</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-value" id="failedToday">0</span>
+                                <span class="stat-label">Failed</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Cost Tracking</h3>
+                        <i class="fas fa-dollar-sign"></i>
+                    </div>
+                    <div class="card-content">
+                        <div class="cost-stats">
+                            <div class="cost-item">
+                                <span class="cost-value" id="todayCost">$0.00</span>
+                                <span class="cost-label">Today</span>
+                            </div>
+                            <div class="cost-item">
+                                <span class="cost-value" id="weeklyCost">$0.00</span>
+                                <span class="cost-label">This Week</span>
+                            </div>
+                            <div class="cost-item">
+                                <span class="cost-value" id="monthlyCost">$0.00</span>
+                                <span class="cost-label">This Month</span>
+                            </div>
+                        </div>
+                        <div class="budget-warning" id="budgetWarning" style="display: none;">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <span>Budget warning: 80% used</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Quick Actions</h3>
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <div class="card-content">
+                        <div class="quick-actions">
+                            <button class="btn btn-success" id="startBatchBtn">
+                                <i class="fas fa-play"></i> Start Batch
+                            </button>
+                            <button class="btn btn-warning" id="pauseBatchBtn">
+                                <i class="fas fa-pause"></i> Pause
+                            </button>
+                            <button class="btn btn-secondary" id="addTopicBtn">
+                                <i class="fas fa-plus"></i> Add Topic
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Main Grid -->
+            <div class="dashboard-grid">
+                <!-- Queue Management -->
+                <section class="queue-section">
+                    <div class="section-header">
+                        <h2>Topic Queue</h2>
+                        <div class="section-actions">
+                            <select id="queueFilter" class="filter-select">
+                                <option value="">All Topics</option>
+                                <option value="pending">Pending</option>
+                                <option value="processing">Processing</option>
+                                <option value="completed">Completed</option>
+                                <option value="failed">Failed</option>
+                            </select>
+                            <button class="btn btn-secondary" id="importTopicsBtn">
+                                <i class="fas fa-upload"></i> Import
+                            </button>
+                        </div>
+                    </div>
+                    <div class="queue-container">
+                        <div class="queue-list" id="queueList">
+                            <!-- Topics will be loaded here -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Worker Status -->
+                <section class="workers-section">
+                    <div class="section-header">
+                        <h2>Worker Status</h2>
+                        <div class="worker-overview">
+                            <span>Active: <strong id="activeWorkers">0</strong>/5</span>
+                        </div>
+                    </div>
+                    <div class="workers-container">
+                        <div class="workers-grid" id="workersGrid">
+                            <!-- Worker cards will be loaded here -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Recent Videos -->
+                <section class="videos-section">
+                    <div class="section-header">
+                        <h2>Recent Videos</h2>
+                        <div class="section-actions">
+                            <select id="videoSort" class="filter-select">
+                                <option value="published_at">Latest First</option>
+                                <option value="views">Most Viewed</option>
+                                <option value="likes">Most Liked</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="videos-container">
+                        <div class="videos-grid" id="videosGrid">
+                            <!-- Video cards will be loaded here -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Analytics Overview -->
+                <section class="analytics-section">
+                    <div class="section-header">
+                        <h2>Analytics Overview</h2>
+                        <div class="section-actions">
+                            <select id="analyticsPeriod" class="filter-select">
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                                <option value="90">Last 90 Days</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="analytics-container">
+                        <div class="analytics-charts">
+                            <div class="chart-container">
+                                <h4>Views Trend</h4>
+                                <canvas id="viewsChart"></canvas>
+                            </div>
+                            <div class="chart-container">
+                                <h4>Top Videos</h4>
+                                <canvas id="topVideosChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="analytics-stats">
+                            <div class="stat-card">
+                                <h4>Total Views</h4>
+                                <span class="big-stat" id="totalViews">0</span>
+                            </div>
+                            <div class="stat-card">
+                                <h4>Watch Time</h4>
+                                <span class="big-stat" id="watchTime">0h</span>
+                            </div>
+                            <div class="stat-card">
+                                <h4>Subscribers</h4>
+                                <span class="big-stat" id="subscriberGrowth">+0</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="modalOverlay"></div>
+
+    <!-- Add Topic Modal -->
+    <div class="modal" id="addTopicModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add New Topic</h3>
+                <button class="modal-close" id="closeAddTopicModal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="addTopicForm">
+                    <div class="form-group">
+                        <label for="topicTitle">Title *</label>
+                        <input type="text" id="topicTitle" name="title" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="topicDescription">Description</label>
+                        <textarea id="topicDescription" name="description" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="topicKeywords">Keywords (comma-separated)</label>
+                        <input type="text" id="topicKeywords" name="keywords">
+                    </div>
+                    <div class="form-group">
+                        <label for="topicPriority">Priority</label>
+                        <select id="topicPriority" name="priority">
+                            <option value="1">Low</option>
+                            <option value="3" selected>Normal</option>
+                            <option value="5">High</option>
+                            <option value="8">Urgent</option>
+                            <option value="10">Critical</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="topicDuration">Estimated Duration (seconds)</label>
+                        <input type="number" id="topicDuration" name="estimated_duration" value="1200">
+                    </div>
+                    <div class="form-group">
+                        <label for="topicCost">Cost Estimate (cents)</label>
+                        <input type="number" id="topicCost" name="cost_estimate" value="50">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cancelAddTopic">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="saveTopic">Add Topic</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Topic Details Modal -->
+    <div class="modal" id="topicDetailsModal">
+        <div class="modal-content large">
+            <div class="modal-header">
+                <h3>Topic Details</h3>
+                <button class="modal-close" id="closeTopicDetailsModal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="topic-details-content" id="topicDetailsContent">
+                    <!-- Topic details will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="closeTopicDetails">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Topics Modal -->
+    <div class="modal" id="importTopicsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Import Topics</h3>
+                <button class="modal-close" id="closeImportModal">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="import-options">
+                    <div class="import-option">
+                        <button class="btn btn-outline" id="importFromCSV">
+                            <i class="fas fa-file-csv"></i> Import from CSV
+                        </button>
+                    </div>
+                    <div class="import-option">
+                        <button class="btn btn-outline" id="importFromJSON">
+                            <i class="fas fa-file-code"></i> Import from JSON
+                        </button>
+                    </div>
+                    <div class="import-option">
+                        <button class="btn btn-outline" id="importFromGoogleSheets">
+                            <i class="fas fa-google"></i> Import from Google Sheets
+                        </button>
+                    </div>
+                </div>
+                <div class="file-upload" id="fileUploadSection" style="display: none;">
+                    <input type="file" id="importFile" accept=".csv,.json">
+                    <div class="upload-preview" id="uploadPreview"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="cancelImport">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirmImport" disabled>Import</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner">
+            <i class="fas fa-spinner fa-spin"></i>
+            <span>Loading...</span>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/dashboard.js"></script>
+</body>
+</html>

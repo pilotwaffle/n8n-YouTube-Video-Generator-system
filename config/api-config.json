@@ -1,0 +1,64 @@
+{
+  "anthropic": {
+    "base_url": "https://api.anthropic.com/v1",
+    "model": "claude-3-5-sonnet-20241022",
+    "max_tokens": 4000,
+    "temperature": 0.7,
+    "timeout": 300,
+    "retry_attempts": 3,
+    "retry_delay": 5,
+    "headers": {
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json"
+    }
+  },
+  "elevenlabs": {
+    "base_url": "https://api.elevenlabs.io/v1",
+    "default_voice_id": "21m00Tcm4TlvDq8ikWAM",
+    "model_id": "eleven_multilingual_v2",
+    "voice_settings": {
+      "stability": 0.75,
+      "similarity_boost": 0.75,
+      "style": 0.0,
+      "use_speaker_boost": true
+    },
+    "timeout": 600,
+    "retry_attempts": 3,
+    "retry_delay": 10
+  },
+  "youtube": {
+    "api_scope": [
+      "https://www.googleapis.com/auth/youtube.upload",
+      "https://www.googleapis.com/auth/youtubepartner"
+    ],
+    "upload_chunk_size": 8388608,
+    "privacy_status": "private",
+    "category_id": "28",
+    "default_language": "en",
+    "timeout": 1800,
+    "retry_attempts": 3,
+    "retry_delay": 30
+  },
+  "slack": {
+    "timeout": 30,
+    "retry_attempts": 3,
+    "retry_delay": 5
+  },
+  "ffmpeg": {
+    "video_codec": "libx264",
+    "audio_codec": "aac",
+    "video_quality": "23",
+    "audio_bitrate": "128k",
+    "output_format": "mp4",
+    "preset": "medium",
+    "pixel_format": "yuv420p",
+    "timeout": 1200
+  },
+  "system": {
+    "max_concurrent_jobs": 3,
+    "cleanup_temp_files": true,
+    "log_level": "INFO",
+    "enable_metrics": true,
+    "health_check_interval": 300
+  }
+}

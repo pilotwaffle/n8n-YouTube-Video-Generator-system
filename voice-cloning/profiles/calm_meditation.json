@@ -1,0 +1,31 @@
+{
+  "profile_id": "calm_meditation",
+  "name": "Calm Meditation Guide",
+  "description": "Soothing, gentle voice perfect for wellness, meditation, and relaxation content",
+  "language": "en",
+  "gender": "neutral",
+  "age_group": "adult",
+  "sample_audio_path": "",
+  "model_path": "",
+  "created_at": "2025-11-06T00:00:00Z",
+  "is_active": true,
+  "voice_characteristics": {
+    "pace": "slow",
+    "tone": "soothing",
+    "emphasis": "low",
+    "clarity": "high",
+    "energy": "low",
+    "pitch_range": "narrow"
+  },
+  "recommended_use_cases": [
+    "Meditation guides",
+    "Wellness content",
+    "Sleep stories",
+    "Relaxation exercises"
+  ],
+  "settings": {
+    "default_speech_rate": 0.9,
+    "default_pitch_adjustment": -0.05,
+    "supported_emotions": ["calm", "peaceful", "gentle", "reassuring"]
+  }
+}

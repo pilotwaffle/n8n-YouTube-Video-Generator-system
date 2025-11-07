@@ -1,0 +1,120 @@
+{
+  "name": "YouTube Video Generator - Script Generation Subflow",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Initialize script generation process\nconst jobData = $input.first().json;\n\nconsole.log(`Starting script generation for job: ${jobData.jobId}`);\nconsole.log(`Topic: ${jobData.topic}`);\nconsole.log(`Target words: ${jobData.targetWords}`);\n\n// Prepare script generation prompt\nconst systemPrompt = `You are an expert YouTube content creator specializing in educational content. Your task is to create a comprehensive, engaging 23-minute video script about the given topic.\n\nRequirements:\n- Generate exactly ${jobData.targetWords} words (approximately 23 minutes at 150 words/minute)\n- Create a clear structure with introduction, main content sections, and conclusion\n- Use conversational, engaging tone suitable for YouTube audience\n- Include natural transition phrases and chapter markers\n- Break down complex topics into digestible segments\n- Add placeholder notes for visual elements [B-ROLL: ...]\n- Include timestamps for different sections\n- Ensure content is accurate, informative, and engaging\n\nFormat:\n[00:00] Introduction - Hook the audience\n[01:30] Section 1: Main topic overview\n[...]\n[22:30] Conclusion - Summary and call to action`;\n\nconst userPrompt = `Create a comprehensive 23-minute YouTube video script about: ${jobData.topic}\n\nVideo Title: ${jobData.videoTitle}\nTarget Duration: ${Math.ceil(jobData.targetDuration / 60)} minutes\nTarget Word Count: ${jobData.targetWords} words\n\nPlease create an engaging, informative script that follows the requirements above.`;\n\nreturn {\n  json: {\n    jobData: jobData,\n    scriptGeneration: {\n      systemPrompt: systemPrompt,\n      userPrompt: userPrompt,\n      model: jobData.config.model || 'claude-3-5-sonnet-20241022',\n      temperature: jobData.config.temperature || 0.7,\n      maxTokens: jobData.config.maxTokens || 4000\n    }\n  }\n};"
+      },
+      "id": "prepare-script-generation",
+      "name": "Prepare Script Generation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "claude-3-5-sonnet-20241022",
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 4000
+        },
+        "prompt": "={{ $json.scriptGeneration.systemPrompt }}",
+        "additionalMessages": "={{ JSON.stringify([{ role: 'user', content: $json.scriptGeneration.userPrompt }]) }}"
+      },
+      "id": "claude-script-generation",
+      "name": "Generate Script with Claude",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "anthropicApi",
+          "name": "Anthropic API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Process Claude's response and extract the script\nconst jobData = $input.first().json.jobData;\nconst claudeResponse = $input.first().json.output;\n\nif (!claudeResponse) {\n  throw new Error('No response received from Claude');\n}\n\n// Extract the script content\nlet generatedScript;\nif (typeof claudeResponse === 'string') {\n  generatedScript = claudeResponse;\n} else if (claudeResponse.content) {\n  generatedScript = claudeResponse.content;\n} else {\n  generatedScript = JSON.stringify(claudeResponse);\n}\n\n// Clean and format the script\ngeneratedScript = generatedScript\n  .replace(/```json/g, '')\n  .replace(/```/g, '')\n  .trim();\n\n// Validate script quality\nconst wordCount = generatedScript.split(/\\s+/).length;\nconst characterCount = generatedScript.length;\nconst estimatedDuration = Math.ceil(wordCount / 150 * 60); // seconds\n\n// Quality checks\nconst qualityIssues = [];\n\nif (wordCount < jobData.targetWords * 0.8) {\n  qualityIssues.push(`Script is too short: ${wordCount} words (target: ${jobData.targetWords})`);\n}\n\nif (wordCount > jobData.targetWords * 1.2) {\n  qualityIssues.push(`Script is too long: ${wordCount} words (target: ${jobData.targetWords})`);\n}\n\nif (estimatedDuration < jobData.targetDuration * 0.8) {\n  qualityIssues.push(`Estimated duration too short: ${Math.ceil(estimatedDuration / 60)} minutes (target: ${Math.ceil(jobData.targetDuration / 60)})`);\n}\n\nif (estimatedDuration > jobData.targetDuration * 1.2) {\n  qualityIssues.push(`Estimated duration too long: ${Math.ceil(estimatedDuration / 60)} minutes (target: ${Math.ceil(jobData.targetDuration / 60)})`);\n}\n\n// Check for required elements\nconst hasTimestamps = /\\[\\d{2}:\\d{2}\\]/.test(generatedScript);\nconst hasBrollPlaceholders = /\\[B-ROLL:/i.test(generatedScript);\nconst hasIntroduction = generatedScript.toLowerCase().includes('intro') || generatedScript.toLowerCase().includes('welcome');\nconst hasConclusion = generatedScript.toLowerCase().includes('conclusion') || generatedScript.toLowerCase().includes('summary') || generatedScript.toLowerCase().includes('thank');\n\nif (!hasTimestamps) {\n  qualityIssues.push('Script lacks timestamps for sections');\n}\n\nif (!hasBrollPlaceholders) {\n  qualityIssues.push('Script lacks B-roll placeholders');\n}\n\nif (!hasIntroduction) {\n  qualityIssues.push('Script lacks clear introduction');\n}\n\nif (!hasConclusion) {\n  qualityIssues.push('Script lacks clear conclusion');\n}\n\n// Analyze script structure\nconst sections = generatedScript.match(/\\[\\d{2}:\\d{2}\\]/g) || [];\nconst sectionCount = sections.length;\n\n// Update job data with generated script\njobData.generatedScript = generatedScript;\njobData.scriptStats = {\n  wordCount: wordCount,\n  characterCount: characterCount,\n  estimatedDuration: estimatedDuration,\n  sectionCount: sectionCount,\n  hasTimestamps: hasTimestamps,\n  hasBrollPlaceholders: hasBrollPlaceholders,\n  hasIntroduction: hasIntroduction,\n  hasConclusion: hasConclusion,\n  qualityIssues: qualityIssues,\n  qualityScore: Math.max(0, 100 - (qualityIssues.length * 10))\n};\n\n// Update job progress\njobData.status = qualityIssues.length > 5 ? 'script_generated_with_issues' : 'script_generated';\njobData.progress.step = 'script_generation_complete';\njobData.progress.percentage = 20;\njobData.progress.message = `Script generated: ${wordCount} words, ${Math.ceil(estimatedDuration / 60)} minutes estimated duration`;\n\nif (qualityIssues.length > 0) {\n  jobData.progress.message += ` (${qualityIssues.length} quality issues found)`;\n}\n\nconsole.log(`Script generation completed for job ${jobData.jobId}:`);\nconsole.log(`- Word count: ${wordCount}`);\nconsole.log(`- Estimated duration: ${Math.ceil(estimatedDuration / 60)} minutes`);\nconsole.log(`- Sections: ${sectionCount}`);\nconsole.log(`- Quality score: ${jobData.scriptStats.qualityScore}/100`);\n\nif (qualityIssues.length > 0) {\n  console.log('Quality issues:', qualityIssues);\n}\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "process-script-content",
+      "name": "Process Script Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate scene breakdown for video production\nconst jobData = $input.first().json;\nconst script = jobData.generatedScript;\n\nconsole.log(`Generating scene breakdown for job: ${jobData.jobId}`);\n\n// Extract scenes with timestamps\nconst sceneRegex = /\\[(\\d{2}):(\\d{2})\\]\\s*([^\\[]+)/g;\nconst scenes = [];\nlet match;\n\nwhile ((match = sceneRegex.exec(script)) !== null) {\n  const minutes = parseInt(match[1]);\n  const seconds = parseInt(match[2]);\n  const startTime = minutes * 60 + seconds;\n  const content = match[3].trim();\n  \n  // Find next scene timestamp for duration\n  const nextMatch = sceneRegex.exec(script);\n  let endTime;\n  if (nextMatch) {\n    const nextMinutes = parseInt(nextMatch[1]);\n    const nextSeconds = parseInt(nextMatch[2]);\n    endTime = nextMinutes * 60 + nextSeconds;\n    // Reset regex to continue from current position\n    sceneRegex.lastIndex = nextMatch.index;\n  } else {\n    endTime = jobData.scriptStats.estimatedDuration;\n  }\n  \n  const duration = endTime - startTime;\n  \n  // Extract B-roll suggestions\n  const brollMatches = content.match(/\\[B-ROLL:\\s*([^\\]]+)\\]/gi);\n  const brollSuggestions = brollMatches ? brollMatches.map(match => \n    match.replace(/\\[B-ROLL:\\s*/i, '').replace(/\\]/, '').trim()\n  ) : [];\n  \n  // Clean content for speaking\n  const spokenContent = content.replace(/\\[B-ROLL:[^\\]]+\\]/gi, '').trim();\n  \n  scenes.push({\n    sceneNumber: scenes.length + 1,\n    startTime: startTime,\n    endTime: endTime,\n    duration: duration,\n    startTimeFormatted: `${String(Math.floor(startTime / 60)).padStart(2, '0')}:${String(startTime % 60).padStart(2, '0')}`,\n    endTimeFormatted: `${String(Math.floor(endTime / 60)).padStart(2, '0')}:${String(endTime % 60).padStart(2, '0')}`,\n    content: spokenContent,\n    wordCount: spokenContent.split(/\\s+/).length,\n    brollSuggestions: brollSuggestions,\n    sceneType: brollSuggestions.length > 0 ? 'mixed' : 'talking_head'\n  });\n}\n\n// Calculate scene statistics\nconst totalBrollScenes = scenes.filter(scene => scene.sceneType === 'mixed').length;\nconst averageSceneDuration = scenes.reduce((sum, scene) => sum + scene.duration, 0) / scenes.length;\n\n// Generate production recommendations\nconst productionPlan = {\n  totalScenes: scenes.length,\n  mixedScenes: totalBrollScenes,\n  talkingHeadScenes: scenes.length - totalBrollScenes,\n  averageSceneDuration: Math.round(averageSceneDuration),\n  totalBrollSuggestions: scenes.reduce((sum, scene) => sum + scene.brollSuggestions.length, 0),\n  productionComplexity: totalBrollScenes > scenes.length * 0.7 ? 'high' : \n                      totalBrollScenes > scenes.length * 0.4 ? 'medium' : 'low',\n  recommendations: []\n};\n\n// Add recommendations based on analysis\nif (productionPlan.productionComplexity === 'high') {\n  productionPlan.recommendations.push('Consider simplifying B-roll requirements for first iteration');\n}\n\nif (averageSceneDuration < 30) {\n  productionPlan.recommendations.push('Scenes are quite short - consider combining some for better flow');\n}\n\nif (averageSceneDuration > 180) {\n  productionPlan.recommendations.push('Scenes are quite long - consider breaking into smaller segments');\n}\n\nif (totalBrollScenes === 0) {\n  productionPlan.recommendations.push('Consider adding visual elements to improve engagement');\n}\n\n// Update job data with scene breakdown\njobData.sceneBreakdown = {\n  scenes: scenes,\n  productionPlan: productionPlan,\n  generatedAt: new Date().toISOString()\n};\n\n// Log scene breakdown summary\nconsole.log(`Scene breakdown generated for job ${jobData.jobId}:`);\nconsole.log(`- Total scenes: ${productionPlan.totalScenes}`);\nconsole.log(`- Mixed scenes (talking head + B-roll): ${productionPlan.mixedScenes}`);\nconsole.log(`- Talking head only: ${productionPlan.talkingHeadScenes}`);\nconsole.log(`- B-roll suggestions: ${productionPlan.totalBrollSuggestions}`);\nconsole.log(`- Production complexity: ${productionPlan.productionComplexity}`);\n\nif (productionPlan.recommendations.length > 0) {\n  console.log('Recommendations:', productionPlan.recommendations);\n}\n\nreturn {\n  json: jobData\n};"
+      },
+      "id": "generate-scene-breakdown",
+      "name": "Generate Scene Breakdown",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Prepare Script Generation": {
+      "main": [
+        [
+          {
+            "node": "Generate Script with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Script with Claude": {
+      "main": [
+        [
+          {
+            "node": "Process Script Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Script Content": {
+      "main": [
+        [
+          {
+            "node": "Generate Scene Breakdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2024-01-01T00:00:00.000Z",
+      "id": "script-generation",
+      "name": "Script Generation"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1"
+}
